@@ -1,5 +1,7 @@
 package com.typeomega.planomega.client;
 
+import com.typeomega.planomega.client.hologram.HologramClientManager;
+import com.typeomega.planomega.client.hologram.HologramRenderer;
 import com.typeomega.planomega.client.ui.PlannerScreen;
 import com.typeomega.planomega.integration.IntegrationBridge;
 import com.typeomega.planomega.recipe.RecipeCatalogManager;
@@ -25,6 +27,8 @@ public final class PlanOmegaClient {
         MinecraftForge.EVENT_BUS.addListener(PlanOmegaClient::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(PlanOmegaClient::onScreenKeyPressed);
         RecipeCatalogManager.registerEvents();
+        HologramClientManager.registerEvents();
+        HologramRenderer.registerEvents();
     }
 
     private static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -40,6 +44,7 @@ public final class PlanOmegaClient {
                 mc.setScreen(new PlannerScreen());
             }
         }
+        HologramClientManager.handleKeybinds(mc);
     }
 
     private static void onScreenKeyPressed(ScreenEvent.KeyPressed.Pre event) {

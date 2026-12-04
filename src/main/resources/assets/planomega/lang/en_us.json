@@ -140,5 +140,19 @@
   "planomega.ctx.toggle_routing": "Toggle Orthogonal Routing",
   "planomega.ctx.import_emi_tree": "Import Active EMI Tree",
   "planomega.ctx.copy_blueprint": "Copy Plan Blueprint",
-  "planomega.ctx.paste_blueprint": "Paste Plan Blueprint"
+  "planomega.ctx.paste_blueprint": "Paste Plan Blueprint",
+  "key.planomega.pin_hologram": "Pin Machine to Plan Hologram",
+  "key.planomega.toggle_holograms": "Toggle Hologram Labels",
+  "key.planomega.toggle_hologram_links": "Toggle Hologram Flow Links",
+  "planomega.hologram.rate_not_synced": "rate not synced",
+  "planomega.hologram.picker.title": "Pin Machine to Plan Node",
+  "planomega.hologram.picker.plan_label": "Active Plan: %s",
+  "planomega.hologram.picker.empty": "No matching nodes in the active plan for this machine.",
+  "planomega.hologram.picker.unpin": "Unpin Machine",
+  "planomega.hologram.msg.labels_shown": "Factory holograms: shown",
+  "planomega.hologram.msg.labels_hidden": "Factory holograms: hidden",
+  "planomega.hologram.msg.links_shown": "Hologram flow links: shown",
+  "planomega.hologram.msg.links_hidden": "Hologram flow links: hidden",
+  "planomega.hologram.msg.look_at_machine": "Look at a GregTech machine to pin a hologram.",
+  "planomega.hologram.msg.not_gt_machine": "Target block is not a GregTech machine."
 }

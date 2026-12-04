@@ -140,5 +140,19 @@
   "planomega.ctx.toggle_routing": "切换正交连线",
   "planomega.ctx.import_emi_tree": "导入当前 EMI 配方树",
   "planomega.ctx.copy_blueprint": "复制规划蓝图",
-  "planomega.ctx.paste_blueprint": "粘贴规划蓝图"
+  "planomega.ctx.paste_blueprint": "粘贴规划蓝图",
+  "key.planomega.pin_hologram": "将机器固定到规划全息图",
+  "key.planomega.toggle_holograms": "切换全息标签显示",
+  "key.planomega.toggle_hologram_links": "切换全息流向连线",
+  "planomega.hologram.rate_not_synced": "速率未同步",
+  "planomega.hologram.picker.title": "将机器绑定到规划节点",
+  "planomega.hologram.picker.plan_label": "当前规划: %s",
+  "planomega.hologram.picker.empty": "当前规划中没有匹配此机器的节点。",
+  "planomega.hologram.picker.unpin": "取消固定机器",
+  "planomega.hologram.msg.labels_shown": "工厂全息图: 已显示",
+  "planomega.hologram.msg.labels_hidden": "工厂全息图: 已隐藏",
+  "planomega.hologram.msg.links_shown": "全息流向连线: 已显示",
+  "planomega.hologram.msg.links_hidden": "全息流向连线: 已隐藏",
+  "planomega.hologram.msg.look_at_machine": "请注视一台 GregTech 机器以固定全息图。",
+  "planomega.hologram.msg.not_gt_machine": "目标方块不是 GregTech 机器。"
 }

@@ -140,5 +140,19 @@
   "planomega.ctx.toggle_routing": "Alternar Roteamento Ortogonal",
   "planomega.ctx.import_emi_tree": "Importar Árvore Ativa do EMI",
   "planomega.ctx.copy_blueprint": "Copiar Blueprint do Plano",
-  "planomega.ctx.paste_blueprint": "Colar Blueprint do Plano"
+  "planomega.ctx.paste_blueprint": "Colar Blueprint do Plano",
+  "key.planomega.pin_hologram": "Fixar Máquina no Holograma do Plano",
+  "key.planomega.toggle_holograms": "Alternar Rótulos do Holograma",
+  "key.planomega.toggle_hologram_links": "Alternar Links de Fluxo do Holograma",
+  "planomega.hologram.rate_not_synced": "taxa não sincronizada",
+  "planomega.hologram.picker.title": "Fixar Máquina a um Nó do Plano",
+  "planomega.hologram.picker.plan_label": "Plano Ativo: %s",
+  "planomega.hologram.picker.empty": "Nenhum nó compatível no plano ativo para esta máquina.",
+  "planomega.hologram.picker.unpin": "Desafixar Máquina",
+  "planomega.hologram.msg.labels_shown": "Hologramas de fábrica: visíveis",
+  "planomega.hologram.msg.labels_hidden": "Hologramas de fábrica: ocultos",
+  "planomega.hologram.msg.links_shown": "Links de fluxo do holograma: visíveis",
+  "planomega.hologram.msg.links_hidden": "Links de fluxo do holograma: ocultos",
+  "planomega.hologram.msg.look_at_machine": "Olhe para uma máquina GregTech para fixar um holograma.",
+  "planomega.hologram.msg.not_gt_machine": "O bloco alvo não é uma máquina GregTech."
 }
