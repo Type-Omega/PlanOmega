@@ -2,11 +2,13 @@ package com.typeomega.planomega;
 
 import com.mojang.logging.LogUtils;
 import com.typeomega.planomega.client.PlanOmegaClient;
+import com.typeomega.planomega.client.hologram.HologramConfig;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.network.NetworkConstants;
@@ -33,6 +35,7 @@ public final class PlanOmega {
             return;
         }
 
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, HologramConfig.SPEC, "planomega-client.toml");
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         PlanOmegaClient.init(modBus);
         LOGGER.info("Plan Omega client initialized.");

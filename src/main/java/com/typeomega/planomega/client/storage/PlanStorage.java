@@ -124,6 +124,7 @@ public final class PlanStorage {
         if (graph == null) {
             return;
         }
+        com.typeomega.planomega.client.hologram.ActivePlanSession.updateFromGraph(graph);
         try {
             Path dir = plansDir();
             Files.createDirectories(dir);
