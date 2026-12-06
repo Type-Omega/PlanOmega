@@ -1,0 +1,176 @@
+{
+  "mode": "AUTO",
+  "machines": [
+    {
+      "id": "7cf17028-8641-48d3-b201-076d7d2dd96e",
+      "name": "gtceu:pyrolyse_oven/log_to_wood_tar",
+      "durationTicks": 640.0,
+      "energyPerTick": 64.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 16.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 0,
+          "name": "minecraft:dark_oak_log",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 1500.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 1,
+          "name": "gtceu:wood_tar",
+          "free": false
+        },
+        {
+          "amount": 20.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 2,
+          "name": "minecraft:charcoal",
+          "free": false
+        }
+      ],
+      "countFixed": false,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    },
+    {
+      "id": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+      "name": "gtceu:distillation_tower/distill_wood_tar",
+      "durationTicks": 40.0,
+      "energyPerTick": 256.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 1000.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 1,
+          "name": "gtceu:wood_tar",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 300.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 3,
+          "name": "gtceu:creosote",
+          "free": false
+        },
+        {
+          "amount": 75.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 4,
+          "name": "gtceu:phenol",
+          "free": false
+        },
+        {
+          "amount": 350.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 5,
+          "name": "gtceu:benzene",
+          "free": false
+        },
+        {
+          "amount": 75.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 6,
+          "name": "gtceu:toluene",
+          "free": false
+        },
+        {
+          "amount": 200.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 7,
+          "name": "gtceu:dimethylbenzene",
+          "free": false
+        }
+      ],
+      "countFixed": true,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    },
+    {
+      "id": "a0ebc155-50df-4190-8e02-4079cb4da8f7",
+      "name": "gtceu:gas_turbine/benzene",
+      "durationTicks": 11.0,
+      "energyPerTick": 32.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 5,
+          "name": "gtceu:benzene",
+          "free": false
+        }
+      ],
+      "outputs": [],
+      "countFixed": false,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "fce29afa-d0bf-4364-86b8-501cf668cd69",
+      "source": "7cf17028-8641-48d3-b201-076d7d2dd96e",
+      "sourceOutput": 0,
+      "target": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+      "targetInput": 0
+    },
+    {
+      "id": "b9ae3ff5-ad4a-45b5-bb24-67fde137ddc0",
+      "source": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+      "sourceOutput": 2,
+      "target": "a0ebc155-50df-4190-8e02-4079cb4da8f7",
+      "targetInput": 0
+    }
+  ],
+  "pools": [],
+  "drawers": [
+    {
+      "id": "cae4b631-7e9f-4d48-8335-e48386c04b4d",
+      "label": "Phenol",
+      "kind": "PRODUCT",
+      "rule": "AT_LEAST",
+      "rate": 50.0,
+      "links": [
+        {
+          "node": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "port": 1
+        }
+      ]
+    },
+    {
+      "id": "4976b186-4070-41af-9288-5d8b983f18f5",
+      "label": "Toluene",
+      "kind": "PRODUCT",
+      "rule": "AT_LEAST",
+      "rate": 50.0,
+      "links": [
+        {
+          "node": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "port": 3
+        }
+      ]
+    }
+  ],
+  "extentPins": {},
+  "spares": {}
+}

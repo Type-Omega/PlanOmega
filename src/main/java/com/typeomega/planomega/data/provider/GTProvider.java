@@ -14,6 +14,8 @@ import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.api.recipe.ingredient.IntCircuitIngredient;
 import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient;
 import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
+import com.gregtechceu.gtceu.common.recipe.condition.CleanroomCondition;
+import com.gregtechceu.gtceu.common.recipe.condition.ResearchCondition;
 import com.typeomega.planomega.api.RecipePropertyAPI;
 import com.typeomega.planomega.data.MachineProfile;
 import com.typeomega.planomega.data.MachineProfileRegistry;
@@ -51,6 +53,7 @@ public final class GTProvider implements PropertyProvider {
             .setting(Settings.NO_OVERCLOCK.def())
             .setting(Settings.MACHINE_HEAT.def())
             .setting(Settings.EUT_DISCOUNT.def())
+            .setting(Settings.SPEED.def())
             .effect(Effects.durationFromHandler().andThen(GTOverclockStep.create()))
             .build();
 
@@ -75,12 +78,24 @@ public final class GTProvider implements PropertyProvider {
         props.put(RecipePropertyAPI.DURATION_TICKS, Math.max(1, recipe.duration));
         props.put(GTKeys.RECIPE_MAP, ref.recipeTypeId());
 
-        final long eut = extractEUt(recipe.getInputContents(EURecipeCapability.CAP));
-        final long genEut = extractEUt(recipe.getOutputContents(EURecipeCapability.CAP));
-        props.put(GTKeys.EU_PER_TICK, eut > 0 ? eut : genEut);
+        final long eut = extractEUt(recipe.getTickInputContents(EURecipeCapability.CAP));
+        final long genEut = extractEUt(recipe.getTickOutputContents(EURecipeCapability.CAP));
+        final long fallbackIn = eut > 0 ? eut : extractEUt(recipe.getInputContents(EURecipeCapability.CAP));
+        final long fallbackOut = genEut > 0 ? genEut : extractEUt(recipe.getOutputContents(EURecipeCapability.CAP));
+        props.put(GTKeys.EU_PER_TICK, fallbackIn > 0 ? fallbackIn : fallbackOut);
 
         if (recipe.data != null && recipe.data.contains("ebf_temp")) {
             props.put(GTKeys.COIL_HEAT, recipe.data.getInt("ebf_temp"));
+        }
+        // Source: com.gregtechceu.gtceu.common.recipe.condition.CleanroomCondition, ResearchCondition
+        if (recipe.conditions != null) {
+            for (final var cond : recipe.conditions) {
+                if (cond instanceof CleanroomCondition) {
+                    props.put(GTKeys.CLEANROOM, true);
+                } else if (cond instanceof ResearchCondition) {
+                    props.put(GTKeys.RESEARCH, true);
+                }
+            }
         }
 
         extractItems(node, recipe.getInputContents(ItemRecipeCapability.CAP), true, props);

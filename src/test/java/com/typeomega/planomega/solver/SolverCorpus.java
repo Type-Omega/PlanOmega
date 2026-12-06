@@ -47,18 +47,18 @@ final class SolverCorpus {
     /** One case: a name and its input. */
     record Case(String name, SolveInput input) {}
 
-    /** The plans written from the game, under {@code /solver-corpus/}. */
-    static final String[] PLANS = { "alumina-line-shared-reactor", "benzene", "full-platline", "glass", "hv-diesel",
-        "mega-iv-nitrobenzene-power-plant", "mv", "oxygen-silicon-loop", "pa-cell-loop", "platline", "single-card-v2",
-        "sulfuric-acid", "titanium-line-chembath", "titanium-line-tour", "buffer-drawers" };
+    /** The GTCEu plans under {@code /solver-corpus/}. */
+    static final String[] PLANS = {
+        "gtceu-steel-line", "gtceu-aluminium-line", "gtceu-distillation", "gtceu-platinum-line", "buffer-drawers"
+    };
 
-    /** Every case: the plans, the gtnh-flow charts, and Platline tiled {@code tiles} times for each listed. */
+    /** Every case: the plans, the gtnh-flow charts, and gtceu-distillation tiled {@code tiles} times for each listed. */
     static List<Case> cases(final int... tiles) {
         final List<Case> out = new ArrayList<>();
         for (final String plan : PLANS) out.add(new Case(plan, plan(plan)));
         for (final String chart : GtnhFlowLoader.CORPUS) out.add(new Case("gtnh-flow-" + chart, chart(chart)));
-        final SolveInput platline = plan("platline");
-        for (final int k : tiles) out.add(new Case("platline-x" + k, tile(platline, k)));
+        final SolveInput base = plan("gtceu-distillation");
+        for (final int k : tiles) out.add(new Case("gtceu-distillation-x" + k, tile(base, k)));
         return out;
     }
 

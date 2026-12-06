@@ -1,0 +1,595 @@
+{
+  "solution": {
+    "extentsPerSecond": {
+      "12272502-549b-3646-9e74-785c8335d138": 0.33333333333333337,
+      "1ec8df5a-1fc1-3e02-8840-6fee32375ec9": 0.33333333333333337,
+      "399feab6-249d-3f98-92b0-fc567d5bf2b3": 0.5,
+      "572fc070-b473-3a1b-9475-1b511a5cd620": 175.0,
+      "680ee65b-79ea-3665-a793-ceb775a5ad87": 175.0,
+      "7cf17028-8641-48d3-b201-076d7d2dd96e": 0.33333333333333337,
+      "80a64210-93c1-3433-a81b-31349604eee1": 0.5,
+      "a0ebc155-50df-4190-8e02-4079cb4da8f7": 175.0,
+      "b2446ccd-63c0-3749-8259-8aacd35e46c3": 0.33333333333333337,
+      "c8164f23-bd0e-33de-914b-ecb58a385d6e": 175.0,
+      "da9406b4-6369-3518-b4b2-3ca84b3ba4b2": 0.5,
+      "fd724e8d-2112-479b-97f2-9e9c7779bbd3": 0.5
+    },
+    "machineCounts": {
+      "12272502-549b-3646-9e74-785c8335d138": 10.666666666666668,
+      "1ec8df5a-1fc1-3e02-8840-6fee32375ec9": 10.666666666666668,
+      "399feab6-249d-3f98-92b0-fc567d5bf2b3": 1.0,
+      "572fc070-b473-3a1b-9475-1b511a5cd620": 96.25,
+      "680ee65b-79ea-3665-a793-ceb775a5ad87": 96.25,
+      "7cf17028-8641-48d3-b201-076d7d2dd96e": 10.666666666666668,
+      "80a64210-93c1-3433-a81b-31349604eee1": 1.0,
+      "a0ebc155-50df-4190-8e02-4079cb4da8f7": 96.25,
+      "b2446ccd-63c0-3749-8259-8aacd35e46c3": 10.666666666666668,
+      "c8164f23-bd0e-33de-914b-ecb58a385d6e": 96.25,
+      "da9406b4-6369-3518-b4b2-3ca84b3ba4b2": 1.0,
+      "fd724e8d-2112-479b-97f2-9e9c7779bbd3": 1.0
+    },
+    "edgeFlowsPerSecond": {
+      "2555f466-595c-352e-9540-8521838faa8c": 175.0,
+      "366b2693-af16-3f43-b440-8ecefab16965": 500.0,
+      "4852a07a-fa9e-33cf-97f5-bb5a6fa1aa7b": 175.0,
+      "6e797091-0e3e-3f49-a55d-35c36375c78e": 500.0,
+      "b9ae3ff5-ad4a-45b5-bb24-67fde137ddc0": 175.0,
+      "d95bb857-9d5d-3b2e-b610-24c0bf652433": 175.0,
+      "f7199d12-62d5-3bfa-9bb8-3cb61196afd2": 500.0,
+      "fce29afa-d0bf-4364-86b8-501cf668cd69": 500.0
+    },
+    "gatedSources": [],
+    "gatedSinks": [],
+    "terminalInputs": [
+      {
+        "port": {
+          "nodeId": "7cf17028-8641-48d3-b201-076d7d2dd96e",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 5.333333333333334
+      },
+      {
+        "port": {
+          "nodeId": "b2446ccd-63c0-3749-8259-8aacd35e46c3",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 5.333333333333334
+      },
+      {
+        "port": {
+          "nodeId": "1ec8df5a-1fc1-3e02-8840-6fee32375ec9",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 5.333333333333334
+      },
+      {
+        "port": {
+          "nodeId": "12272502-549b-3646-9e74-785c8335d138",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 5.333333333333334
+      }
+    ],
+    "terminalOutputs": [
+      {
+        "port": {
+          "nodeId": "7cf17028-8641-48d3-b201-076d7d2dd96e",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 6.666666666666668
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 150.0
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 3.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 4.0,
+          "input": false
+        },
+        "ratePerSecond": 100.0
+      },
+      {
+        "port": {
+          "nodeId": "b2446ccd-63c0-3749-8259-8aacd35e46c3",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 6.666666666666668
+      },
+      {
+        "port": {
+          "nodeId": "399feab6-249d-3f98-92b0-fc567d5bf2b3",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 150.0
+      },
+      {
+        "port": {
+          "nodeId": "399feab6-249d-3f98-92b0-fc567d5bf2b3",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "399feab6-249d-3f98-92b0-fc567d5bf2b3",
+          "portIndex": 3.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "399feab6-249d-3f98-92b0-fc567d5bf2b3",
+          "portIndex": 4.0,
+          "input": false
+        },
+        "ratePerSecond": 100.0
+      },
+      {
+        "port": {
+          "nodeId": "1ec8df5a-1fc1-3e02-8840-6fee32375ec9",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 6.666666666666668
+      },
+      {
+        "port": {
+          "nodeId": "da9406b4-6369-3518-b4b2-3ca84b3ba4b2",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 150.0
+      },
+      {
+        "port": {
+          "nodeId": "da9406b4-6369-3518-b4b2-3ca84b3ba4b2",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "da9406b4-6369-3518-b4b2-3ca84b3ba4b2",
+          "portIndex": 3.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "da9406b4-6369-3518-b4b2-3ca84b3ba4b2",
+          "portIndex": 4.0,
+          "input": false
+        },
+        "ratePerSecond": 100.0
+      },
+      {
+        "port": {
+          "nodeId": "12272502-549b-3646-9e74-785c8335d138",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 6.666666666666668
+      },
+      {
+        "port": {
+          "nodeId": "80a64210-93c1-3433-a81b-31349604eee1",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 150.0
+      },
+      {
+        "port": {
+          "nodeId": "80a64210-93c1-3433-a81b-31349604eee1",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "80a64210-93c1-3433-a81b-31349604eee1",
+          "portIndex": 3.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "80a64210-93c1-3433-a81b-31349604eee1",
+          "portIndex": 4.0,
+          "input": false
+        },
+        "ratePerSecond": 100.0
+      }
+    ],
+    "unneeded": [],
+    "openGates": 0.0,
+    "externalQuantity": 0.0,
+    "totalInternalFlow": 2700.0,
+    "notes": [
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Phenol",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Phenol",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Toluene",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Toluene",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Phenol",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Phenol",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Toluene",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Toluene",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Phenol",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Phenol",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Toluene",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Toluene",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Phenol",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Phenol",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Toluene",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Toluene",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "key": {
+      "gateAnchors": []
+    },
+    "drawers": {
+      "rates": {
+        "0566638d-48d6-34c6-ab6c-2543257cf273": 37.5,
+        "198dbd6b-f3cf-352f-a86e-170c92760cb8": 37.5,
+        "3e0ef5b7-86d0-3b93-9b52-d3a55f4c8b83": 37.5,
+        "4976b186-4070-41af-9288-5d8b983f18f5": 37.5,
+        "75538fed-9498-36ff-bc69-c2fae38d4eb2": 37.5,
+        "7c369c45-be61-3582-a1f4-4eaf77d75c00": 37.5,
+        "b2d5324e-cdf9-3dd2-974a-ed4b11d63c73": 37.5,
+        "cae4b631-7e9f-4d48-8335-e48386c04b4d": 37.5
+      },
+      "unmet": [
+        "0566638d-48d6-34c6-ab6c-2543257cf273",
+        "198dbd6b-f3cf-352f-a86e-170c92760cb8",
+        "3e0ef5b7-86d0-3b93-9b52-d3a55f4c8b83",
+        "4976b186-4070-41af-9288-5d8b983f18f5",
+        "75538fed-9498-36ff-bc69-c2fae38d4eb2",
+        "7c369c45-be61-3582-a1f4-4eaf77d75c00",
+        "b2d5324e-cdf9-3dd2-974a-ed4b11d63c73",
+        "cae4b631-7e9f-4d48-8335-e48386c04b4d"
+      ],
+      "shortfalls": [
+        {
+          "drawer": "cae4b631-7e9f-4d48-8335-e48386c04b4d",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "fd724e8d-2112-479b-97f2-9e9c7779bbd3"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "4976b186-4070-41af-9288-5d8b983f18f5",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "fd724e8d-2112-479b-97f2-9e9c7779bbd3"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "3e0ef5b7-86d0-3b93-9b52-d3a55f4c8b83",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "399feab6-249d-3f98-92b0-fc567d5bf2b3"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "0566638d-48d6-34c6-ab6c-2543257cf273",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "399feab6-249d-3f98-92b0-fc567d5bf2b3"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "198dbd6b-f3cf-352f-a86e-170c92760cb8",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "da9406b4-6369-3518-b4b2-3ca84b3ba4b2"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "75538fed-9498-36ff-bc69-c2fae38d4eb2",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "da9406b4-6369-3518-b4b2-3ca84b3ba4b2"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "b2d5324e-cdf9-3dd2-974a-ed4b11d63c73",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "80a64210-93c1-3433-a81b-31349604eee1"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "7c369c45-be61-3582-a1f4-4eaf77d75c00",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "80a64210-93c1-3433-a81b-31349604eee1"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        }
+      ],
+      "ports": {}
+    },
+    "spares": []
+  },
+  "alternatives": {
+    "chosen": {
+      "gateAnchors": []
+    },
+    "options": [],
+    "complete": true,
+    "notes": []
+  }
+}

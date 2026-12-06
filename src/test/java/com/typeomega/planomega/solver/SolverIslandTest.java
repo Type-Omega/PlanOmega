@@ -38,7 +38,7 @@ class SolverIslandTest {
 
     @Test
     void everyCopyAnswersAsThePlanAlone() {
-        for (final String plan : new String[] { "platline", "mega-iv-nitrobenzene-power-plant", "hv-diesel" }) {
+        for (final String plan : new String[] { "gtceu-steel-line", "gtceu-aluminium-line", "gtceu-distillation" }) {
             final SolveInput one = SolverCorpus.plan(plan);
             final SolutionView alone = solved(Balancer.solveWithAlternatives(one));
             final int copies = 4;
@@ -72,7 +72,7 @@ class SolverIslandTest {
      */
     @Test
     void everyCopyOfAnUpToPlanAnswersAsThePlanAlone() {
-        for (final String plan : new String[] { "platline", "hv-diesel", "oxygen-silicon-loop" }) {
+        for (final String plan : new String[] { "gtceu-steel-line", "gtceu-distillation", "gtceu-platinum-line" }) {
             final SolveInput one = SolverCorpus.everyCountUpTo(SolverCorpus.plan(plan));
             final SolutionView alone = solved(Balancer.solveWithAlternatives(one));
             final int copies = 3;
@@ -106,7 +106,7 @@ class SolverIslandTest {
      */
     @Test
     void theCacheOnlyKeepsWhatDidNotChange() {
-        final SolveInput tiled = SolverCorpus.tile(SolverCorpus.plan("platline"), 3);
+        final SolveInput tiled = SolverCorpus.tile(SolverCorpus.plan("gtceu-distillation"), 3);
         final Balancer.Cache cache = new Balancer.Cache();
         Balancer.solveWithAlternatives(tiled, cache, () -> false);
         final java.util.List<SolveInput.Machine> machines = new java.util.ArrayList<>(tiled.machines());

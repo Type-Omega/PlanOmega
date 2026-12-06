@@ -1,0 +1,70 @@
+{
+  "solution": {
+    "extentsPerSecond": {
+      "65f6d7b0-9241-434b-a79a-07873b82b489": 0.10256410256410256,
+      "ceabc42f-7a39-47ed-8bc7-e6bb8784bfed": 0.10256410256410256
+    },
+    "machineCounts": {
+      "65f6d7b0-9241-434b-a79a-07873b82b489": 0.13333333333333333,
+      "ceabc42f-7a39-47ed-8bc7-e6bb8784bfed": 1.0
+    },
+    "edgeFlowsPerSecond": {
+      "44f4c8f6-0971-4ba4-953e-e998165558a2": 0.10256410256410256
+    },
+    "gatedSources": [],
+    "gatedSinks": [],
+    "terminalInputs": [
+      {
+        "port": {
+          "nodeId": "ceabc42f-7a39-47ed-8bc7-e6bb8784bfed",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 20.0
+      },
+      {
+        "port": {
+          "nodeId": "ceabc42f-7a39-47ed-8bc7-e6bb8784bfed",
+          "portIndex": 1.0,
+          "input": true
+        },
+        "ratePerSecond": 0.10256410256410256
+      }
+    ],
+    "terminalOutputs": [
+      {
+        "port": {
+          "nodeId": "65f6d7b0-9241-434b-a79a-07873b82b489",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 14.769230769230768
+      }
+    ],
+    "unneeded": [],
+    "openGates": 0.0,
+    "externalQuantity": 0.0,
+    "totalInternalFlow": 0.10256410256410256,
+    "notes": [],
+    "key": {
+      "gateAnchors": []
+    },
+    "drawers": {
+      "rates": {
+        "aa848464-0b28-47bd-818e-7efb7cf27b62": 14.769230769230768
+      },
+      "unmet": [],
+      "shortfalls": [],
+      "ports": {}
+    },
+    "spares": []
+  },
+  "alternatives": {
+    "chosen": {
+      "gateAnchors": []
+    },
+    "options": [],
+    "complete": true,
+    "notes": []
+  }
+}

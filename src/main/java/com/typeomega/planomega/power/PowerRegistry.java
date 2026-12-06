@@ -16,8 +16,8 @@ import org.jetbrains.annotations.Nullable;
 
 public final class PowerRegistry {
 
-    private static final List<PowerSource> ALL = buildAll();
-    private static final Map<String, PowerSource> BY_ID = index(ALL);
+    private static volatile List<PowerSource> allSources = buildAll();
+    private static volatile Map<String, PowerSource> byId = index(allSources);
 
     private static List<PowerSource> buildAll() {
         final List<PowerSource> out = new ArrayList<>();
@@ -30,8 +30,14 @@ public final class PowerRegistry {
         return List.copyOf(out);
     }
 
+    public static synchronized void rebuild() {
+        final List<PowerSource> next = buildAll();
+        allSources = next;
+        byId = index(next);
+    }
+
     public static List<PowerSource> sources() {
-        return ALL;
+        return allSources;
     }
 
     private static Map<String, PowerSource> index(final List<PowerSource> list) {
@@ -43,11 +49,11 @@ public final class PowerRegistry {
     private PowerRegistry() {}
 
     public static List<PowerSource> all() {
-        return ALL;
+        return allSources;
     }
 
     public static List<PowerSource> generators() {
-        return ALL.stream().filter(s -> s.group() != PowerGroup.OTHER).toList();
+        return allSources.stream().filter(s -> s.group() != PowerGroup.OTHER).toList();
     }
 
     public static List<PowerSource> others() {
@@ -56,6 +62,6 @@ public final class PowerRegistry {
 
     @Nullable
     public static PowerSource get(final String id) {
-        return BY_ID.get(id);
+        return byId.get(id);
     }
 }

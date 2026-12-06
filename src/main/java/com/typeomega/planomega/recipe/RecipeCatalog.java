@@ -74,6 +74,8 @@ public final class RecipeCatalog {
             refs.add(new RecipeRef(id.toString(), typeId, machineName, recipe, alts));
         }
         instance = new RecipeCatalog(refs);
+        com.typeomega.planomega.power.PowerData.rebuildFromCatalog();
+        com.typeomega.planomega.power.PowerRegistry.rebuild();
     }
 
     private static String resolveMachineName(final Recipe<?> recipe, final String typeId) {
@@ -109,6 +111,49 @@ public final class RecipeCatalog {
 
     public List<RecipeRef> all() {
         return all;
+    }
+
+    @Nullable
+    public RecipeRef findFirstProducer(@Nullable final String resourceKey) {
+        if (resourceKey == null || resourceKey.isBlank()) return null;
+        final boolean isFluid = resourceKey.startsWith("fluid:");
+        final boolean isItem = resourceKey.startsWith("item:");
+        final String targetId = isFluid ? resourceKey.substring(6) : isItem ? resourceKey.substring(5) : resourceKey;
+        final ResourceLocation targetRl = ResourceLocation.tryParse(targetId);
+        if (targetRl == null) return null;
+
+        for (final RecipeRef ref : all) {
+            if (ref.recipe() instanceof final GTRecipe gt) {
+                if (isFluid) {
+                    for (final var c : gt.getOutputContents(com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability.CAP)) {
+                        if (c.content instanceof final com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient fi) {
+                            for (final var fs : fi.getStacks()) {
+                                final ResourceLocation id = ForgeRegistries.FLUIDS.getKey(fs.getFluid());
+                                if (targetRl.equals(id)) return ref;
+                            }
+                        }
+                    }
+                } else {
+                    for (final var c : gt.getOutputContents(com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability.CAP)) {
+                        if (c.content instanceof final Ingredient ing) {
+                            for (final ItemStack st : ing.getItems()) {
+                                final ResourceLocation id = ForgeRegistries.ITEMS.getKey(st.getItem());
+                                if (targetRl.equals(id)) return ref;
+                            }
+                        }
+                    }
+                }
+            } else if (!isFluid) {
+                try {
+                    final var mc = Minecraft.getInstance();
+                    final var out = mc.level != null ? ref.recipe().getResultItem(mc.level.registryAccess()) : ItemStack.EMPTY;
+                    if (!out.isEmpty() && targetRl.equals(ForgeRegistries.ITEMS.getKey(out.getItem()))) {
+                        return ref;
+                    }
+                } catch (final Throwable ignored) {}
+            }
+        }
+        return null;
     }
 
     public static void ensureBuilt() {

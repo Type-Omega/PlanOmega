@@ -42,6 +42,14 @@ public final class PendingRecipeQueue {
             PENDING_RECIPES.addLast(lookup.fallbackRecipe());
             return true;
         }
+        if (lookup.resourceKey() != null) {
+            RecipeCatalog.ensureBuilt();
+            final RecipeRef producer = RecipeCatalog.get().findFirstProducer(lookup.resourceKey());
+            if (producer != null) {
+                PENDING_RECIPES.addLast(producer);
+                return true;
+            }
+        }
         return false;
     }
 

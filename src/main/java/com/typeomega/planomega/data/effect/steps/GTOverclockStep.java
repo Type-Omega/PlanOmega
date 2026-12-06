@@ -15,8 +15,17 @@ import com.typeomega.planomega.machines.web.Tiers;
 import java.util.Map;
 
 /**
- * GTCEu Modern overclocking step: computes overclocked duration, EU/t, coil heat discounts/perfect OCs,
- * parallel throughput, and tier-too-low stalls.
+ * GTCEu Modern 7.5.3 overclocking step:
+ * <ul>
+ *   <li>Standard OC: 4x EU/t for 2x speed ({@code OverclockingLogic#NON_PERFECT_OVERCLOCK}),
+ *       or 4x speed when perfect OC is enabled ({@code OverclockingLogic#PERFECT_OVERCLOCK}).</li>
+ *   <li>ULV rule: ULV recipes lose 1 OC step ({@code OverclockingLogic#getModifier}:
+ *       {@code if (recipeTier == GTValues.ULV) OCs--}).</li>
+ *   <li>Tick limit: non-subtick OC stops if next duration &lt; 1 tick ({@code OverclockingLogic#standardOC}).</li>
+ *   <li>Heating coils: 5% EU/t discount per 900K excess heat ({@code OverclockingLogic#getCoilEUtDiscount},
+ *       {@code COIL_EUT_DISCOUNT_TEMPERATURE = 900}) and 1 perfect OC per 1800K excess heat
+ *       ({@code OverclockingLogic#heatingCoilOC}).</li>
+ * </ul>
  */
 public final class GTOverclockStep implements EffectStep {
 
@@ -39,6 +48,7 @@ public final class GTOverclockStep implements EffectStep {
         final boolean perfectOc = MachineProfile.getBool(settings, Settings.PERFECT_OC.key(), false);
         final int machineHeat = MachineProfile.getInt(settings, Settings.MACHINE_HEAT.key(), 0);
         final int eutDiscountPct = MachineProfile.getInt(settings, Settings.EUT_DISCOUNT.key(), 0);
+        final int speedPct = Math.max(10, MachineProfile.getInt(settings, Settings.SPEED.key(), 100));
 
         final String reqTier = MachineProfile.getString(settings, Settings.VOLTAGE.key(), "OFF");
         final int minTierIdx = Tiers.index(Tiers.forEuT(baseEut));
@@ -51,27 +61,35 @@ public final class GTOverclockStep implements EffectStep {
             return new EffectResult(baseDur, baseEut, parallels).stall("HEAT");
         }
 
-        // EN: GTCEu Modern coil mechanics: 5% EU discount per 900K excess heat, 1 perfect OC per 1800K excess heat.
-        // PT: Mecânica de bobinas GTCEu Modern: 5% de desconto de EU a cada 900K extras, 1 OC perfeito a cada 1800K.
-        // ZH: GTCEu Modern 线圈机制：每超出 900K 减少 5% EU 消耗，每超出 1800K 获得 1 次完美超频。
+        // Source: OverclockingLogic#getCoilEUtDiscount, #heatingCoilOC
         double eutMult = Math.max(0.01, 1.0 - eutDiscountPct / 100.0);
         int bonusPerfectOcs = 0;
         if (recipeHeat > 0 && machineHeat > recipeHeat) {
             final int excess = machineHeat - recipeHeat;
-            eutMult *= Math.pow(0.95, excess / 900);
+            if (recipeHeat >= 900) {
+                eutMult *= Math.pow(0.95, excess / 900);
+            }
             bonusPerfectOcs = excess / 1800;
         }
 
         final long maxBudget = (long) (Tiers.MAX_EUT[runTierIdx] * amp);
         long eut = Math.max(1L, Math.round(baseEut * eutMult));
-        int dur = baseDur;
+        int dur = Math.max(1, Math.round(baseDur * (speedPct / 100.0f)));
 
         if (!noOc && baseEut > 0) {
+            // Source: OverclockingLogic#getModifier — ULV recipes get 1 fewer OC
+            int maxOcs = Integer.MAX_VALUE;
+            if (minTierIdx == 0 && amp == 1) {
+                maxOcs = Math.max(0, runTierIdx - 1);
+            }
             int ocs = 0;
-            while (dur > 1 && eut * 4L <= maxBudget) {
-                eut *= 4L;
+            // Source: OverclockingLogic#standardOC — stop if potentialDuration < 1 or potentialEUt > maxVoltage
+            while (ocs < maxOcs && eut * 4L <= maxBudget) {
                 final boolean isPerfect = perfectOc || ocs < bonusPerfectOcs;
-                dur = Math.max(1, isPerfect ? dur / 4 : dur / 2);
+                final int nextDur = isPerfect ? dur / 4 : dur / 2;
+                if (nextDur < 1) break;
+                eut *= 4L;
+                dur = nextDur;
                 ocs++;
             }
         }

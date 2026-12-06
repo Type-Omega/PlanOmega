@@ -15,15 +15,16 @@ public final class Tiers {
 
     private Tiers() {}
 
-    // EN: GTCEu Modern tier names (GTValues.VN): ULV(0) through MAX(14).
-    // PT: Nomes dos tiers do GTCEu Modern (GTValues.VN): ULV(0) até MAX(14).
-    // ZH: GTCEu Modern 电压等级名称（GTValues.VN）：ULV(0) 至 MAX(14)。
+    // EN: GTCEu Modern tier names (GTValues.VN) and voltages (GTValues.V): ULV(0) through MAX(14).
+    // PT: Nomes dos tiers (GTValues.VN) e tensões (GTValues.V) do GTCEu Modern: ULV(0) até MAX(14).
+    // ZH: GTCEu Modern 电压等级名称（GTValues.VN）与电压（GTValues.V）：ULV(0) 至 MAX(14)。
+    // Source: com.gregtechceu.gtceu.api.GTValues#VN, #V
     public static final String[] NAMES = {
         "ULV", "LV", "MV", "HV", "EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UXV", "OpV", "MAX"
     };
 
     public static final double[] MAX_EUT = {
-        8, 32, 128, 512, 2048, 8192, 32768, 131072, 524288, 2097152, 8388608, 33554432, 134217728, 536870912, 2147483640d
+        8, 32, 128, 512, 2048, 8192, 32768, 131072, 524288, 2097152, 8388608, 33554432, 134217728, 536870912, 2147483647d
     };
 
     public static String forEuT(final double euT) {
@@ -49,7 +50,6 @@ public final class Tiers {
         for (int i = 0; i < NAMES.length; i++) {
             if (NAMES[i].equals(tier)) return i;
         }
-        if ("UMV".equals(tier)) return index("UXV");
         return NAMES.length - 1;
     }
 
@@ -74,7 +74,6 @@ public final class Tiers {
 
     public static String resolve(@Nullable final String value, final String defaultTier) {
         if (isName(value)) return value;
-        if ("UMV".equals(value)) return "UXV";
         return defaultTier;
     }
 

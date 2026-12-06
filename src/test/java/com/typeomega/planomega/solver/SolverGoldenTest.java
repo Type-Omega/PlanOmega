@@ -61,7 +61,7 @@ class SolverGoldenTest {
             .stream()
             .filter(
                 c -> c.name()
-                    .equals("platline-x10"))
+                    .equals("gtceu-distillation-x10"))
             .map(c -> DynamicTest.dynamicTest(c.name(), () -> check(c)));
     }
 

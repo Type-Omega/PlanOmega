@@ -24,6 +24,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
@@ -38,39 +39,41 @@ public final class PlanOmegaCommands {
     }
 
     private static void onRegisterCommands(final RegisterClientCommandsEvent event) {
-        event.getDispatcher().register(
-                Commands.literal("planomega")
-                        .then(Commands.literal("open").executes(ctx -> {
-                            Minecraft.getInstance().tell(() -> Minecraft.getInstance().setScreen(new BoardScreen()));
-                            return Command.SINGLE_SUCCESS;
-                        }))
-                        .then(Commands.literal("dev")
-                                .then(Commands.literal("demo").executes(ctx -> {
-                                    Minecraft.getInstance().tell(() -> {
-                                        buildDemoLine();
-                                        final BoardScreen screen = new BoardScreen();
-                                        screen.setSuppressAutoHover(true);
-                                        Minecraft.getInstance().setScreen(screen);
-                                        screen.fitView();
-                                    });
-                                    return Command.SINGLE_SUCCESS;
-                                }))
-                                .then(Commands.literal("hover").executes(ctx -> {
-                                    Minecraft.getInstance().tell(() -> {
-                                        if (Minecraft.getInstance().screen instanceof final BoardScreen bs) {
-                                            bs.hoverFirstNode();
-                                        }
-                                    });
-                                    return Command.SINGLE_SUCCESS;
-                                }))
-                                .then(Commands.literal("dropdown").executes(ctx -> {
-                                    Minecraft.getInstance().tell(() -> {
-                                        if (Minecraft.getInstance().screen instanceof final BoardScreen bs) {
-                                            bs.openDropdownForFirstNode();
-                                        }
-                                    });
-                                    return Command.SINGLE_SUCCESS;
-                                }))));
+        final var root = Commands.literal("planomega")
+                .then(Commands.literal("open").executes(ctx -> {
+                    Minecraft.getInstance().tell(() -> Minecraft.getInstance().setScreen(new BoardScreen()));
+                    return Command.SINGLE_SUCCESS;
+                }));
+        if (!FMLLoader.isProduction()) {
+            root.then(Commands.literal("dev")
+                    .then(Commands.literal("demo").executes(ctx -> {
+                        Minecraft.getInstance().tell(() -> {
+                            buildDemoLine();
+                            final BoardScreen screen = new BoardScreen();
+                            screen.setSuppressAutoHover(true);
+                            Minecraft.getInstance().setScreen(screen);
+                            screen.fitView();
+                        });
+                        return Command.SINGLE_SUCCESS;
+                    }))
+                    .then(Commands.literal("hover").executes(ctx -> {
+                        Minecraft.getInstance().tell(() -> {
+                            if (Minecraft.getInstance().screen instanceof final BoardScreen bs) {
+                                bs.hoverFirstNode();
+                            }
+                        });
+                        return Command.SINGLE_SUCCESS;
+                    }))
+                    .then(Commands.literal("dropdown").executes(ctx -> {
+                        Minecraft.getInstance().tell(() -> {
+                            if (Minecraft.getInstance().screen instanceof final BoardScreen bs) {
+                                bs.openDropdownForFirstNode();
+                            }
+                        });
+                        return Command.SINGLE_SUCCESS;
+                    })));
+        }
+        event.getDispatcher().register(root);
     }
 
     /**

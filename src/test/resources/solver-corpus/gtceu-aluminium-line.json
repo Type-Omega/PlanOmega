@@ -1,0 +1,102 @@
+{
+  "mode": "AUTO",
+  "machines": [
+    {
+      "id": "1ebb5925-c30a-4117-9b8c-8a06ac61a4f5",
+      "name": "gtceu:electric_blast_furnace/aluminium_from_ruby_dust",
+      "durationTicks": 400.0,
+      "energyPerTick": 100.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 0,
+          "name": "gtceu:ruby_dust",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 3.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 1,
+          "name": "gtceu:aluminium_nugget",
+          "free": false
+        },
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 2,
+          "name": "gtceu:ash_dust",
+          "free": false
+        }
+      ],
+      "countFixed": true,
+      "machineCount": 2,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    },
+    {
+      "id": "7ab7748f-25f2-4e8e-8ad8-d51344255784",
+      "name": "gtceu:packer/package_aluminium_ingot",
+      "durationTicks": 10.0,
+      "energyPerTick": 12.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 9.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 1,
+          "name": "gtceu:aluminium_nugget",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 3,
+          "name": "gtceu:aluminium_ingot",
+          "free": false
+        }
+      ],
+      "countFixed": false,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "ca7af826-ba0d-4b4a-9d1e-6f3cb8473c5f",
+      "source": "1ebb5925-c30a-4117-9b8c-8a06ac61a4f5",
+      "sourceOutput": 0,
+      "target": "7ab7748f-25f2-4e8e-8ad8-d51344255784",
+      "targetInput": 0
+    }
+  ],
+  "pools": [],
+  "drawers": [
+    {
+      "id": "24ce8fa5-0a6e-4674-a0c4-715a6d4bccf3",
+      "label": "Aluminium Ingot",
+      "kind": "PRODUCT",
+      "rule": "ANY",
+      "rate": 0.0,
+      "links": [
+        {
+          "node": "7ab7748f-25f2-4e8e-8ad8-d51344255784",
+          "port": 0
+        }
+      ]
+    }
+  ],
+  "extentPins": {},
+  "spares": {}
+}

@@ -1,0 +1,86 @@
+{
+  "solution": {
+    "extentsPerSecond": {
+      "315b5d69-00b5-460d-be23-9af2687edd63": 0.04,
+      "d0257815-5d1b-4bf1-845a-926b0593a233": 0.008000000000000002
+    },
+    "machineCounts": {
+      "315b5d69-00b5-460d-be23-9af2687edd63": 1.0,
+      "d0257815-5d1b-4bf1-845a-926b0593a233": 0.6000000000000002
+    },
+    "edgeFlowsPerSecond": {
+      "cab4217b-f215-4261-a8ba-54b63c0f0111": 8.0
+    },
+    "gatedSources": [],
+    "gatedSinks": [],
+    "terminalInputs": [
+      {
+        "port": {
+          "nodeId": "d0257815-5d1b-4bf1-845a-926b0593a233",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 8.000000000000002
+      },
+      {
+        "port": {
+          "nodeId": "315b5d69-00b5-460d-be23-9af2687edd63",
+          "portIndex": 1.0,
+          "input": true
+        },
+        "ratePerSecond": 0.04
+      }
+    ],
+    "terminalOutputs": [
+      {
+        "port": {
+          "nodeId": "d0257815-5d1b-4bf1-845a-926b0593a233",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 16.000000000000004
+      },
+      {
+        "port": {
+          "nodeId": "315b5d69-00b5-460d-be23-9af2687edd63",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 0.04
+      },
+      {
+        "port": {
+          "nodeId": "315b5d69-00b5-460d-be23-9af2687edd63",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 0.04
+      }
+    ],
+    "unneeded": [],
+    "openGates": 0.0,
+    "externalQuantity": 0.0,
+    "totalInternalFlow": 8.0,
+    "notes": [],
+    "key": {
+      "gateAnchors": []
+    },
+    "drawers": {
+      "rates": {
+        "4c51c4d1-c89f-4129-90d0-5a4f00f703d6": 0.04
+      },
+      "unmet": [],
+      "shortfalls": [],
+      "ports": {}
+    },
+    "spares": []
+  },
+  "alternatives": {
+    "chosen": {
+      "gateAnchors": []
+    },
+    "options": [],
+    "complete": true,
+    "notes": []
+  }
+}

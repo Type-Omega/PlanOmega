@@ -1,0 +1,102 @@
+{
+  "mode": "AUTO",
+  "machines": [
+    {
+      "id": "ceabc42f-7a39-47ed-8bc7-e6bb8784bfed",
+      "name": "gtceu:arc_furnace/arc_platinum_dust",
+      "durationTicks": 195.0,
+      "energyPerTick": 30.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 195.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 0,
+          "name": "gtceu:oxygen",
+          "free": false
+        },
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 1,
+          "name": "gtceu:platinum_dust",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 2,
+          "name": "gtceu:platinum_ingot",
+          "free": false
+        }
+      ],
+      "countFixed": true,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    },
+    {
+      "id": "65f6d7b0-9241-434b-a79a-07873b82b489",
+      "name": "gtceu:extractor/extract_platinum_ingot",
+      "durationTicks": 26.0,
+      "energyPerTick": 120.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 2,
+          "name": "gtceu:platinum_ingot",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 144.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 3,
+          "name": "gtceu:platinum",
+          "free": false
+        }
+      ],
+      "countFixed": false,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "44f4c8f6-0971-4ba4-953e-e998165558a2",
+      "source": "ceabc42f-7a39-47ed-8bc7-e6bb8784bfed",
+      "sourceOutput": 0,
+      "target": "65f6d7b0-9241-434b-a79a-07873b82b489",
+      "targetInput": 0
+    }
+  ],
+  "pools": [],
+  "drawers": [
+    {
+      "id": "aa848464-0b28-47bd-818e-7efb7cf27b62",
+      "label": "Molten Platinum",
+      "kind": "PRODUCT",
+      "rule": "ANY",
+      "rate": 0.0,
+      "links": [
+        {
+          "node": "65f6d7b0-9241-434b-a79a-07873b82b489",
+          "port": 0
+        }
+      ]
+    }
+  ],
+  "extentPins": {},
+  "spares": {}
+}

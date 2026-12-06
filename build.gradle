@@ -143,6 +143,9 @@ tasks.named('test', Test).configure {
     useJUnitPlatform {
         excludeTags 'bench'
     }
+    if (project.hasProperty('writeGoldens')) {
+        systemProperty 'planomega.solver.writeGoldens', 'true'
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {

@@ -20,6 +20,8 @@ public final class GTKeys {
             RecipeProperty.<String>builder("gt.recipe_map", "").build();
     public static final RecipeProperty<Boolean> CLEANROOM =
             RecipeProperty.<Boolean>builder("gt.cleanroom", false).build();
+    public static final RecipeProperty<Boolean> RESEARCH =
+            RecipeProperty.<Boolean>builder("gt.research", false).build();
     public static final RecipeProperty<Integer> CIRCUIT =
             RecipeProperty.<Integer>builder("gt.circuit", -1).build();
     public static final RecipeProperty<Long> FUSION_THRESHOLD =
