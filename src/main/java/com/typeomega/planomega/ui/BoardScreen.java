@@ -94,10 +94,11 @@ public final class BoardScreen extends Screen {
         super.tick();
         final List<RecipeRef> pending = PendingRecipeQueue.drainAll();
         if (!pending.isEmpty()) {
-            int offset = session.graph().nodes.size() * 40;
-            for (final RecipeRef ref : pending) {
-                session.addRecipe(ref, -160 + offset, -80);
-                offset += 360;
+            final List<int[]> cards = new java.util.ArrayList<>();
+            session.graph().nodes.values().forEach(n -> cards.add(new int[] { n.x, n.y }));
+            for (int i = 0; i < pending.size(); i++) {
+                final int[] at = com.typeomega.planomega.layout.NewNodeSpot.of(cards, i);
+                session.addRecipe(pending.get(i), at[0], at[1]);
             }
         }
         session.tick();

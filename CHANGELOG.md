@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 - 2026-12-06
+
+### Fixed
+- A recipe sent from EMI or JEI lands to the right of the plan, level with its top card, instead of on top of the first cards of a saved plan.
+
+### Notes
+- EMI only draws the **+** button on recipe pages when its `show-recipe-decorators` option is on (EMI turns it off outside a development environment); the Type Omega pack turns it on.
+
 ## 0.1.1 - 2026-12-06
 
 ### Fixed
