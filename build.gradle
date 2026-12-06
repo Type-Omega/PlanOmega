@@ -140,7 +140,9 @@ dependencies {
 }
 
 tasks.named('test', Test).configure {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'bench'
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {
