@@ -14,7 +14,47 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class GTNAIntegration {
 
-    public record SteamSpec(String name, int defaultParallel, int maxParallel, double durationMultiplier) {}
+    /** Casing tiers of GTNA's steam multiblocks ({@code LargeSteamSpecs.BRONZE}, {@code STEEL}). */
+    public static final int BRONZE = 1;
+    public static final int STEEL = 2;
+
+    /** One GTNA steam machine at one casing tier: parallel cap, time and EU/t multipliers, recipe tier cap. */
+    public record Level(int parallel, double durationMultiplier, double euMultiplier, int maxRecipeTier) {}
+
+    public record SteamSpec(String name, Level bronze, Level steel, boolean overclock) {
+
+        public Level level(final int casingTier) {
+            return casingTier >= STEEL ? steel : bronze;
+        }
+    }
+
+    // EN: GTCEu recipe type path -> LargeSteamSpecs field. Exact names, so "alloy_smelter" never falls to FURNACE.
+    // PT: Caminho do tipo de receita do GTCEu -> campo do LargeSteamSpecs. Nome exato, para "alloy_smelter" não cair
+    // PT: no FURNACE.
+    // ZH: GTCEu 配方类型路径 -> LargeSteamSpecs 字段。精确匹配，避免 "alloy_smelter" 误配到 FURNACE。
+    static final Map<String, String> SPEC_OF_TYPE = Map.ofEntries(
+            Map.entry("macerator", "CRUSHER"),
+            Map.entry("furnace", "FURNACE"),
+            Map.entry("smelting", "FURNACE"),
+            Map.entry("alloy_smelter", "ALLOY_SMELTER"),
+            Map.entry("forge_hammer", "HAMMER"),
+            Map.entry("compressor", "COMPRESSOR"),
+            Map.entry("extractor", "EXTRACTOR"),
+            Map.entry("ore_washer", "ORE_WASHER"),
+            Map.entry("mixer", "MIXER"),
+            Map.entry("centrifuge", "CENTRIFUGE"),
+            Map.entry("thermal_centrifuge", "THERMAL_CENTRIFUGE"),
+            Map.entry("chemical_bath", "BATH"),
+            Map.entry("lathe", "LATHE"),
+            Map.entry("cutter", "CUTTING"),
+            Map.entry("bender", "BENDING"),
+            Map.entry("extruder", "EXTRUDER"),
+            Map.entry("wiremill", "WIREMILL"),
+            Map.entry("sifter", "SIFTER"),
+            Map.entry("forming_press", "FORMING_PRESS"),
+            Map.entry("circuit_assembler", "CIRCUIT_ASSEMBLER"));
+
+    private static volatile Map<String, SteamSpec> cache;
 
     private GTNAIntegration() {}
 
@@ -27,57 +67,80 @@ public final class GTNAIntegration {
     }
 
     /**
-     * Reads GTNA's {@code com.raishxn.gtna.common.machine.multiblock.steam.LargeSteamSpecs}
-     * fields at runtime. Returns empty map if GTNA is not loaded.
+     * Reads every spec of GTNA's {@code com.raishxn.gtna.common.machine.multiblock.steam.LargeSteamSpecs}.
+     * Returns an empty map if GTNA is not loaded.
      */
     public static Map<String, SteamSpec> readLargeSteamSpecs() {
         if (!isLoaded()) return Collections.emptyMap();
-        final Map<String, SteamSpec> out = new LinkedHashMap<>();
-        try {
-            final Class<?> cls = Class.forName("com.raishxn.gtna.common.machine.multiblock.steam.LargeSteamSpecs");
-            for (final Field f : cls.getFields()) {
-                final Object val = f.get(null);
-                if (val == null) continue;
-                final Class<?> rec = val.getClass();
-                final Method mDef = rec.getMethod("defaultParallel");
-                final Method mMax = rec.getMethod("maxParallel");
-                final Method mDur = rec.getMethod("durationMultiplier");
-                final int defP = ((Number) mDef.invoke(val)).intValue();
-                final int maxP = ((Number) mMax.invoke(val)).intValue();
-                final double durM = ((Number) mDur.invoke(val)).doubleValue();
-                out.put(f.getName(), new SteamSpec(f.getName(), defP, maxP, durM));
+        Map<String, SteamSpec> c = cache;
+        if (c == null) {
+            try {
+                c = readSpecs(Class.forName("com.raishxn.gtna.common.machine.multiblock.steam.LargeSteamSpecs"));
+            } catch (final Throwable t) {
+                c = Collections.emptyMap();
             }
-        } catch (final Throwable ignored) {
-            // GTNA not present or incompatible spec shape
+            cache = c;
+        }
+        return c;
+    }
+
+    /** Reads the spec records of a {@code LargeSteamSpecs}-shaped class; skips fields that are not specs. */
+    static Map<String, SteamSpec> readSpecs(final Class<?> cls) {
+        final Map<String, SteamSpec> out = new LinkedHashMap<>();
+        for (final Field f : cls.getFields()) {
+            if (!f.getType().isRecord()) continue;
+            try {
+                final SteamSpec spec = readSpec(f.getName(), f.get(null));
+                if (spec != null) out.put(f.getName(), spec);
+            } catch (final Throwable ignored) {
+                // EN: one odd field must not hide the others. PT: um campo estranho não esconde os outros.
+                // ZH: 单个异常字段不应影响其他字段。
+            }
         }
         return Collections.unmodifiableMap(out);
     }
 
     @Nullable
-    public static SteamSpec findSteamSpec(final String recipeTypePath) {
-        final Map<String, SteamSpec> specs = readLargeSteamSpecs();
-        if (specs.isEmpty()) return null;
-        final String upper = recipeTypePath.toUpperCase();
-        if (specs.containsKey(upper)) return specs.get(upper);
-        if (upper.contains("MACERAT")) return specs.get("CRUSHER");
-        if (upper.contains("SMELT") || upper.contains("FURNACE")) return specs.get("FURNACE");
-        if (upper.contains("ALLOY")) return specs.get("ALLOY_SMELTER");
-        if (upper.contains("FORGE_HAMMER") || upper.contains("HAMMER")) return specs.get("HAMMER");
-        if (upper.contains("COMPRESS")) return specs.get("COMPRESSOR");
-        if (upper.contains("EXTRACT")) return specs.get("EXTRACTOR");
-        if (upper.contains("WASH")) return specs.get("ORE_WASHER");
-        if (upper.contains("MIX")) return specs.get("MIXER");
-        if (upper.contains("THERMAL")) return specs.get("THERMAL_CENTRIFUGE");
-        if (upper.contains("CENTRIFUGE")) return specs.get("CENTRIFUGE");
-        if (upper.contains("BATH")) return specs.get("BATH");
-        if (upper.contains("LATHE")) return specs.get("LATHE");
-        if (upper.contains("CUT")) return specs.get("CUTTING");
-        if (upper.contains("BEND")) return specs.get("BENDING");
-        if (upper.contains("EXTRUD")) return specs.get("EXTRUDER");
-        if (upper.contains("WIREMILL")) return specs.get("WIREMILL");
-        if (upper.contains("SIFT")) return specs.get("SIFTER");
-        if (upper.contains("FORMING")) return specs.get("FORMING_PRESS");
-        return null;
+    private static SteamSpec readSpec(final String name, @Nullable final Object spec) throws Exception {
+        if (spec == null) return null;
+        final Class<?> rec = spec.getClass();
+        try {
+            // GTNA 0.6.5+: everything per casing tier (GTNL parity, D-483).
+            final Method cap = rec.getMethod("parallelCap", int.class);
+            final Method dur = rec.getMethod("durationMultiplier", int.class);
+            final Method eu = rec.getMethod("euMultiplier", int.class);
+            final Method tier = rec.getMethod("recipeTier", int.class);
+            final boolean oc = (Boolean) rec.getMethod("overclock").invoke(spec);
+            return new SteamSpec(name, level(spec, cap, dur, eu, tier, BRONZE), level(spec, cap, dur, eu, tier, STEEL),
+                    oc);
+        } catch (final NoSuchMethodException old) {
+            // GTNA 0.6.4 and older: one time multiplier, LV recipes, 2x speed in steel.
+            final int def = ((Number) rec.getMethod("defaultParallel").invoke(spec)).intValue();
+            final int max = ((Number) rec.getMethod("maxParallel").invoke(spec)).intValue();
+            final double d = ((Number) rec.getMethod("durationMultiplier").invoke(spec)).doubleValue();
+            return new SteamSpec(name, new Level(def, d, 1.0, 1), new Level(max, d / 2, 1.0, 1), false);
+        }
+    }
+
+    private static Level level(final Object spec, final Method cap, final Method dur, final Method eu,
+                               final Method tier, final int casing) throws Exception {
+        return new Level(((Number) cap.invoke(spec, casing)).intValue(),
+                ((Number) dur.invoke(spec, casing)).doubleValue(),
+                ((Number) eu.invoke(spec, casing)).doubleValue(),
+                ((Number) tier.invoke(spec, casing)).intValue());
+    }
+
+    @Nullable
+    public static SteamSpec findSteamSpec(final String recipeTypeId) {
+        return findSteamSpec(recipeTypeId, readLargeSteamSpecs());
+    }
+
+    @Nullable
+    static SteamSpec findSteamSpec(final String recipeTypeId, final Map<String, SteamSpec> specs) {
+        if (recipeTypeId == null || specs.isEmpty()) return null;
+        final String path = recipeTypeId.substring(recipeTypeId.indexOf(':') + 1).toLowerCase(java.util.Locale.ROOT);
+        final String field = SPEC_OF_TYPE.get(path);
+        return field == null ? null : specs.get(field);
     }
 
     /**
