@@ -4,6 +4,8 @@
  */
 package com.typeomega.planomega.ui.card;
 
+import com.typeomega.planomega.util.Lang;
+
 import com.typeomega.planomega.data.flowchart.PinRule;
 import com.typeomega.planomega.ui.gt.CircuitIcons;
 import com.typeomega.planomega.ui.theme.Fmt;
@@ -127,10 +129,11 @@ public final class CardPaint {
         Hyb.textCentered(countStr, wx + ww / 2f, countY, countColor);
 
         if (rule != PinRule.ANY) {
-            final String ruleStr = rule.label.toLowerCase() + " " + m.node.machineConfig.getMachineCount();
+            final String ruleStr = Lang.tr("planomega.card.rule." + rule.name().toLowerCase(java.util.Locale.ROOT)) + " "
+                + m.node.machineConfig.getMachineCount();
             Hyb.textCentered(ruleStr, wx + ww / 2f, countY + 11, Hyb.GOLD);
         } else if (unset) {
-            Hyb.textCentered(SET_COUNT, wx + ww / 2f, countY + 11, Hyb.MUTED);
+            Hyb.textCentered(Lang.tr("planomega.card.set_count"), wx + ww / 2f, countY + 11, Hyb.MUTED);
         }
     }
 
@@ -184,7 +187,7 @@ public final class CardPaint {
 
         final int tx = rx + CardLayout.TEXT_X;
         Hyb.text(Fmt.power(euPerTick) + " EU/t", tx, ry + 7, Hyb.ENERGY);
-        Hyb.text("Power", tx, ry + 21, Hyb.ENERGY_TAIL);
+        Hyb.text(Lang.tr("planomega.card.power"), tx, ry + 21, Hyb.ENERGY_TAIL);
     }
 
     private static void drawStrip(final CardModel m, final CardLayout l, final int x, final int y) {
@@ -199,7 +202,7 @@ public final class CardPaint {
             cx += w + 4;
         }
         if (m.parallels > 1) {
-            final String label = m.parallels + "x Parallel";
+            final String label = Lang.tr("planomega.card.parallel", m.parallels);
             final int w = Hyb.width(label) + 10;
             Hyb.bevel(cx, cy, w, CardLayout.CHIP, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
             Hyb.text(label, cx + 5, cy + 5, Hyb.SELECTION);
@@ -215,7 +218,7 @@ public final class CardPaint {
         if (m.hasStall()) {
             Hyb.text("STALLED: " + m.stall, fx + 4, fy + 4, Hyb.RED_INK);
         } else if (m.pinned) {
-            Hyb.text("PINNED \u00D7" + m.node.machineConfig.getMachineCount(), fx + 4, fy + 4, Hyb.GOLD);
+            Hyb.text(Lang.tr("planomega.card.pinned", m.node.machineConfig.getMachineCount()), fx + 4, fy + 4, Hyb.GOLD);
         }
     }
 

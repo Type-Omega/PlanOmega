@@ -332,7 +332,7 @@ public final class BoardScreen extends Screen {
                         final boolean cur = Boolean.parseBoolean(
                                 n.powerSettings.getOrDefault(tog.id(), String.valueOf(tog.defaultOn())));
                         entries.add(new DropdownEntry(
-                                tog.label() + ": " + (cur ? "ON" : "OFF"),
+                                tog.label() + ": " + Lang.tr(cur ? "planomega.toggle.on" : "planomega.toggle.off"),
                                 cur,
                                 () -> {
                                     n.powerSettings.put(tog.id(), String.valueOf(!cur));
@@ -350,7 +350,7 @@ public final class BoardScreen extends Screen {
         final int curHeat = n.machineConfig.getInt(Settings.MACHINE_HEAT.key());
         final int recipeHeat = (int) n.properties.getOrDefault(GTKeys.COIL_HEAT, 0);
 
-        entries.add(new DropdownEntry("Singleblock", !isMulti && curParallels <= 1, () -> {
+        entries.add(new DropdownEntry(Lang.tr("planomega.machine.singleblock"), !isMulti && curParallels <= 1, () -> {
             n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), false);
             n.machineConfig.settings.put(Settings.PARALLELS.key(), 1);
             n.machineConfig.settings.put(Settings.SPEED.key(), 100);
@@ -358,7 +358,7 @@ public final class BoardScreen extends Screen {
             SteamMachineConfig.clear(n.machineConfig.settings);
             session.graph().touch();
         }));
-        entries.add(new DropdownEntry("Multiblock", isMulti && curParallels <= 1 && curHeat == 0, () -> {
+        entries.add(new DropdownEntry(Lang.tr("planomega.machine.multiblock"), isMulti && curParallels <= 1 && curHeat == 0, () -> {
             n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
             n.machineConfig.settings.put(Settings.PARALLELS.key(), 1);
             n.machineConfig.settings.put(Settings.SPEED.key(), 100);
@@ -366,7 +366,7 @@ public final class BoardScreen extends Screen {
             session.graph().touch();
         }));
         for (final int p : new int[] { 4, 16, 64, 256 }) {
-            entries.add(new DropdownEntry("Parallel x" + p, isMulti && curParallels == p, () -> {
+            entries.add(new DropdownEntry(Lang.tr("planomega.machine.parallel", p), isMulti && curParallels == p, () -> {
                 n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
                 n.machineConfig.settings.put(Settings.PARALLELS.key(), p);
                 n.machineConfig.settings.put(Settings.SPEED.key(), 100);
@@ -380,8 +380,8 @@ public final class BoardScreen extends Screen {
             for (final int casing : new int[] { GTNAIntegration.BRONZE, GTNAIntegration.STEEL }) {
                 final GTNAIntegration.Level lv = steamSpec.level(casing);
                 entries.add(new DropdownEntry(
-                        "Large Steam " + (casing == GTNAIntegration.STEEL ? "steel" : "bronze") + " (GTNA x"
-                                + lv.parallel() + ")",
+                        Lang.tr(casing == GTNAIntegration.STEEL ? "planomega.machine.steam_steel"
+                                : "planomega.machine.steam_bronze", lv.parallel()),
                         curLevel == casing,
                         () -> {
                             SteamMachineConfig.apply(n.machineConfig.settings, lv, casing);
@@ -392,7 +392,7 @@ public final class BoardScreen extends Screen {
                 final int curOc = n.machineConfig.getInt(Settings.STEAM_OC.key());
                 for (int oc = 0; oc <= 4; oc++) {
                     final int o = oc;
-                    entries.add(new DropdownEntry("Steam overclock " + oc, curOc == oc, () -> {
+                    entries.add(new DropdownEntry(Lang.tr("planomega.machine.steam_overclock", oc), curOc == oc, () -> {
                         n.machineConfig.settings.put(Settings.STEAM_OC.key(), o);
                         session.graph().touch();
                     }));

@@ -309,6 +309,12 @@ public record SolveInput(BalanceMode mode, @Nullable ChoiceKey choice, List<Mach
         // A non-recipe machine (a generator) runs one craft a second at its exact rates, draws through no overclock,
         // and its EU is an output port: nothing here for the effect to compute.
         final boolean power = node.isPower();
+        // EN: A machine that cannot run its recipe (stall: tier too high, coil too cold) is held at zero machines, so
+        // EN: the plan neither counts its EU nor relies on its outputs; the card still says why.
+        // PT: Máquina que não roda a receita (trava: tier alto demais, bobina fria) fica presa em zero, então o plano não
+        // PT: soma o EU dela nem conta com as saídas; o card continua dizendo o motivo.
+        // ZH: 无法运行配方的机器（停滞：等级过高、线圈温度不足）固定为 0 台，计划不计其 EU 也不依赖其产出；卡片仍显示原因。
+        final boolean stalled = !power && effect.stall() != null;
         return new Machine(
             node.id,
             node.machineName == null ? "" : node.machineName,
@@ -317,8 +323,8 @@ public record SolveInput(BalanceMode mode, @Nullable ChoiceKey choice, List<Mach
             power ? 1 : effect.throughputFactor(),
             inputs,
             outputs,
-            exact,
-            cfg.getMachineCount(),
+            exact || stalled,
+            stalled ? 0 : cfg.getMachineCount(),
             targets,
             properties,
             inputTargets);

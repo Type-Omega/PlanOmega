@@ -5,6 +5,8 @@
 ### Fixed
 - **GTNA large steam machines** work again with GTNA 0.6.5: the spec reader now uses the per-casing-tier specs (bronze and steel) and skips the non-spec constants, which before hid every steam option.
 - The Large Steam Alloy Smelter no longer takes the Furnace's numbers: recipe types map to steam specs by exact name.
+- A machine that cannot run its recipe (the card's stall: tier too high, coil too cold) is held at zero machines: the plan no longer counts its EU/t or relies on its outputs.
+- Card and machine-menu words (power, parallel, pinned, the count rule and its notes, singleblock, multiblock, steam levels, on/off) are translated in pt_br and zh_cn.
 - Solving a plan no longer fills the log with event bus errors about ojAlgo classes (solver threads use the mod's class loader).
 
 ### Changed

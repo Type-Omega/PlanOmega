@@ -4,6 +4,8 @@
  */
 package com.typeomega.planomega.ui.card;
 
+import com.typeomega.planomega.util.Lang;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,12 +61,12 @@ public final class CardFace {
         final UpToReadout upTo = rule == PinRule.UP_TO ? readout : null;
         final double value = upTo != null ? Math.max(0, upTo.reached()) : solved;
         final String note = pinned ? ""
-            : unset ? CardPaint.SET_COUNT : crop ? Math.round(value) == 1 ? "crop planted" : "crops planted" : "";
+            : unset ? Lang.tr("planomega.card.set_count") : crop ? Lang.tr(Math.round(value) == 1 ? "planomega.card.crop_planted" : "planomega.card.crops_planted") : "";
         return new Count(
             (crop ? "" : "×") + Fmt.machines(value),
             value,
             rule,
-            pinned ? rule.label.toLowerCase(Locale.ROOT) : "",
+            pinned ? Lang.tr("planomega.card.rule." + rule.name().toLowerCase(Locale.ROOT)) : "",
             ruleFixed,
             pinned ? set : 0,
             pinned ? setText(set) : "",
@@ -72,9 +74,9 @@ public final class CardFace {
             !pinned && unset,
             upTo != null ? upTo.reached() <= NOTHING : value <= NOTHING,
             switch (rule) {
-            case UP_TO -> "Runs as many as the plan lets it. Never more than you set.";
-            case EXACT -> ruleFixed ? "Runs at its dial." : "Runs exactly this many. A gap shows as a forced flow.";
-            case ANY -> crop ? "How many crops the plan plants." : "How many of this machine the plan needs.";
+            case UP_TO -> Lang.tr("planomega.card.note.up_to");
+            case EXACT -> Lang.tr(ruleFixed ? "planomega.card.note.exact_dial" : "planomega.card.note.exact");
+            case ANY -> Lang.tr(crop ? "planomega.card.note.any_crop" : "planomega.card.note.any");
             });
     }
 
