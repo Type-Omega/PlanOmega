@@ -33,7 +33,13 @@ public final class Parallel {
 
     private static final ForkJoinPool POOL = new ForkJoinPool(THREADS, pool -> {
         final ForkJoinWorkerThread t = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
-        t.setName("GTNH Planner solver worker " + t.getPoolIndex());
+        t.setName("PlanOmega solver worker " + t.getPoolIndex());
+        // EN: ForkJoin workers start with the system class loader as context; Forge's event bus then cannot see the
+        // EN: jar-in-jar ojAlgo classes and logs an error per class. Give them the mod's loader.
+        // PT: Threads do ForkJoin nascem com o classloader do sistema; o event bus do Forge não acha as classes do
+        // PT: ojAlgo (jar-in-jar) e registra um erro por classe. Elas recebem o loader do mod.
+        // ZH: ForkJoin 线程默认使用系统类加载器；Forge 事件总线因此找不到 jar-in-jar 的 ojAlgo 类并逐个报错。改用模组加载器。
+        t.setContextClassLoader(Parallel.class.getClassLoader());
         t.setDaemon(true);
         return t;
     }, null, false);

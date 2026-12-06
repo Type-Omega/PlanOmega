@@ -136,6 +136,8 @@ dependencies {
     // Unit testing (graph model, LP solver, overclock math, audit & exports)
     testImplementation("com.google.code.gson:gson:2.10")
     testImplementation("org.junit.jupiter:junit-jupiter:${junit_version}")
+    // GTNA's LargeSteamSpecs read by reflection in GTNAIntegrationTest (its constants need no game classes).
+    testImplementation("com.raishxn.gtna:gtna:${gtna_version}") { transitive = false }
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

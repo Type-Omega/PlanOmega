@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 - 2026-12-06
+
+### Fixed
+- **GTNA large steam machines** work again with GTNA 0.6.5: the spec reader now uses the per-casing-tier specs (bronze and steel) and skips the non-spec constants, which before hid every steam option.
+- The Large Steam Alloy Smelter no longer takes the Furnace's numbers: recipe types map to steam specs by exact name.
+- Solving a plan no longer fills the log with event bus errors about ojAlgo classes (solver threads use the mod's class loader).
+
+### Changed
+- The machine menu offers the bronze and the steel level of each GTNA large steam machine, with its parallel, time and EU/t factor, its recipe tier cap (a recipe above it stalls with `TIER`) and the steam overclock 0-4 (time / 2^n, EU/t x 4^n).
+- Built against GTNA 0.6.5; still reads the older spec shape.
+
 ## 0.1.0 - 2026-12-06
 
 ### Added

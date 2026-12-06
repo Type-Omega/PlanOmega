@@ -14,6 +14,7 @@ import com.typeomega.planomega.data.provider.GTCEuCoils;
 import com.typeomega.planomega.data.provider.GTKeys;
 import com.typeomega.planomega.integration.PendingRecipeQueue;
 import com.typeomega.planomega.integration.gtna.GTNAIntegration;
+import com.typeomega.planomega.integration.gtna.SteamMachineConfig;
 import com.typeomega.planomega.power.PowerRegistry;
 import com.typeomega.planomega.power.PowerSetting;
 import com.typeomega.planomega.power.PowerSource;
@@ -354,12 +355,14 @@ public final class BoardScreen extends Screen {
             n.machineConfig.settings.put(Settings.PARALLELS.key(), 1);
             n.machineConfig.settings.put(Settings.SPEED.key(), 100);
             n.machineConfig.settings.put(Settings.MACHINE_HEAT.key(), 0);
+            SteamMachineConfig.clear(n.machineConfig.settings);
             session.graph().touch();
         }));
         entries.add(new DropdownEntry("Multiblock", isMulti && curParallels <= 1 && curHeat == 0, () -> {
             n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
             n.machineConfig.settings.put(Settings.PARALLELS.key(), 1);
             n.machineConfig.settings.put(Settings.SPEED.key(), 100);
+            SteamMachineConfig.clear(n.machineConfig.settings);
             session.graph().touch();
         }));
         for (final int p : new int[] { 4, 16, 64, 256 }) {
@@ -367,21 +370,34 @@ public final class BoardScreen extends Screen {
                 n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
                 n.machineConfig.settings.put(Settings.PARALLELS.key(), p);
                 n.machineConfig.settings.put(Settings.SPEED.key(), 100);
+                SteamMachineConfig.clear(n.machineConfig.settings);
                 session.graph().touch();
             }));
         }
         final GTNAIntegration.SteamSpec steamSpec = GTNAIntegration.findSteamSpec(n.recipeTypeId);
         if (steamSpec != null) {
-            final int pct = Math.max(10, (int) Math.round(steamSpec.durationMultiplier() * 100));
-            entries.add(new DropdownEntry(
-                    "Large Steam (GTNA x" + steamSpec.maxParallel() + ")",
-                    curParallels == steamSpec.maxParallel(),
-                    () -> {
-                        n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
-                        n.machineConfig.settings.put(Settings.PARALLELS.key(), steamSpec.maxParallel());
-                        n.machineConfig.settings.put(Settings.SPEED.key(), pct);
+            final int curLevel = n.machineConfig.getInt(Settings.STEAM_LEVEL.key());
+            for (final int casing : new int[] { GTNAIntegration.BRONZE, GTNAIntegration.STEEL }) {
+                final GTNAIntegration.Level lv = steamSpec.level(casing);
+                entries.add(new DropdownEntry(
+                        "Large Steam " + (casing == GTNAIntegration.STEEL ? "steel" : "bronze") + " (GTNA x"
+                                + lv.parallel() + ")",
+                        curLevel == casing,
+                        () -> {
+                            SteamMachineConfig.apply(n.machineConfig.settings, lv, casing);
+                            session.graph().touch();
+                        }));
+            }
+            if (curLevel > 0 && steamSpec.overclock()) {
+                final int curOc = n.machineConfig.getInt(Settings.STEAM_OC.key());
+                for (int oc = 0; oc <= 4; oc++) {
+                    final int o = oc;
+                    entries.add(new DropdownEntry("Steam overclock " + oc, curOc == oc, () -> {
+                        n.machineConfig.settings.put(Settings.STEAM_OC.key(), o);
                         session.graph().touch();
                     }));
+                }
+            }
         }
         if (recipeHeat > 0) {
             for (final GTCEuCoils.Coil coil : GTCEuCoils.ALL) {

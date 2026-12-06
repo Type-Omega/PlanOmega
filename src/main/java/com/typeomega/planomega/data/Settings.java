@@ -37,6 +37,17 @@ public enum Settings {
 
     STEAM_EUT_DISCOUNT("steam_eut_discount", 100, 1, 10_000, (v, c) -> "\u2622" + v + "%"),
     STEAM_DURATION_MODIFIER("steam_duration_modifier", 100, 1, 10_000, (v, c) -> "\u23F1" + v + "%"),
+    // EN: GTNA large steam machine (set from LargeSteamSpecs by the machine menu): casing level 1 bronze, 2 steel;
+    // EN: time in basis points, EU/t in percent (per parallel), recipe tier cap, steam overclock 0-4.
+    // PT: Máquina grande a vapor do GTNA (vinda do LargeSteamSpecs pelo menu): nível 1 bronze, 2 aço; tempo em
+    // PT: pontos-base, EU/t em porcento (por paralelo), teto de tier da receita, overclock a vapor 0-4.
+    // ZH: GTNA 大型蒸汽机器（由菜单从 LargeSteamSpecs 设置）：1 青铜、2 钢；时间以万分比、EU/t 以百分比（每并行），
+    // ZH: 配方等级上限，蒸汽超频 0-4。
+    STEAM_LEVEL("steam_level", 0, 0, 2, (v, c) -> v == 1 ? "Bronze" : v == 2 ? "Steel" : null),
+    STEAM_DURATION_BP("steam_duration_bp", 10_000, 1, 1_000_000),
+    STEAM_EU_PCT("steam_eu_pct", 100, 1, 1_000_000),
+    STEAM_MAX_TIER("steam_max_tier", 14, 0, 14),
+    STEAM_OC("steam_oc", 0, 0, 4, (v, c) -> v > 0 ? "SOC" + v : null),
 
     // ── bool settings ──
     PERFECT_OC("perfect_oc", false, (v, c) -> v ? "P" : null),

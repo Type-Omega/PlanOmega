@@ -50,6 +50,11 @@ public final class GTOverclockStep implements EffectStep {
         final int eutDiscountPct = MachineProfile.getInt(settings, Settings.EUT_DISCOUNT.key(), 0);
         final int speedPct = Math.max(10, MachineProfile.getInt(settings, Settings.SPEED.key(), 100));
 
+        final int steamLevel = MachineProfile.getInt(settings, Settings.STEAM_LEVEL.key(), 0);
+        if (steamLevel > 0) {
+            return steam(baseDur, baseEut, parallels, settings);
+        }
+
         final String reqTier = MachineProfile.getString(settings, Settings.VOLTAGE.key(), "OFF");
         final int minTierIdx = Tiers.index(Tiers.forEuT(baseEut));
         final int runTierIdx = "OFF".equals(reqTier) ? minTierIdx : Tiers.index(reqTier);
@@ -97,5 +102,28 @@ public final class GTOverclockStep implements EffectStep {
         final EffectResult out = new EffectResult(dur, eut * parallels, parallels);
         ctx.properties().putIfAbsent(GTKeys.TOTAL_EU, out.energyPerT() * out.durationTicks());
         return out;
+    }
+
+    // EN: GTNA large steam machine (GTNL parity, D-483): no electric overclock; time x spec / 2^n, EU/t x spec x 4^n
+    // EN: per parallel; a recipe above the spec's tier is refused. Paid in steam at 2 mB per EU (PowerData).
+    // PT: Máquina grande a vapor do GTNA (paridade GTNL, D-483): sem overclock elétrico; tempo x spec / 2^n, EU/t x
+    // PT: spec x 4^n por paralelo; receita acima do tier do spec é recusada. Paga em vapor a 2 mB por EU (PowerData).
+    // ZH: GTNA 大型蒸汽机器（GTNL 对等，D-483）：无电力超频；时间 x spec / 2^n，EU/t x spec x 4^n（每并行）；
+    // ZH: 高于 spec 等级的配方被拒绝。以每 EU 2 mB 蒸汽支付（PowerData）。
+    public static EffectResult steam(final int baseDur, final long baseEut, final int parallels,
+                              final Map<String, Object> settings) {
+        final int maxTier = MachineProfile.getInt(settings, Settings.STEAM_MAX_TIER.key(), 14);
+        final int oc = Math.max(0, Math.min(4, MachineProfile.getInt(settings, Settings.STEAM_OC.key(), 0)));
+        final double durMult = MachineProfile.getInt(settings, Settings.STEAM_DURATION_BP.key(), 10_000) / 10_000.0;
+        final double euMult = MachineProfile.getInt(settings, Settings.STEAM_EU_PCT.key(), 100) / 100.0;
+        if (Tiers.index(Tiers.forEuT(baseEut)) > maxTier) {
+            return new EffectResult(baseDur, baseEut, parallels).stall("TIER");
+        }
+        final int dur = Math.max(1, (int) (baseDur * durMult / (1 << oc)));
+        // EN: GTNA bills parallels x EU factor on the recipe's EU/t in one multiplier, so round once at the end.
+        // PT: O GTNA cobra paralelos x fator de EU num só multiplicador sobre o EU/t, então arredonda uma vez no fim.
+        // ZH: GTNA 将并行数 x EU 系数作为一个倍率作用于 EU/t，因此只在最后取整一次。
+        final long eut = Math.max(1L, Math.round(baseEut * euMult * (1L << (2 * oc)) * parallels));
+        return new EffectResult(dur, eut, parallels);
     }
 }
