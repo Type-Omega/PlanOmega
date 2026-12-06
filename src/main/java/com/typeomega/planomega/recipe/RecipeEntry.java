@@ -52,6 +52,13 @@ public record RecipeEntry(
     }
 
     public RecipeNode toRecipeNode(double x, double y) {
+        String resolvedMachineId = machineId;
+        if (resolvedMachineId == null || resolvedMachineId.equals(recipeTypeId)) {
+            String fallback = MachineCatalog.resolveDefaultMachineId(recipeTypeId, tier);
+            if (fallback != null) {
+                resolvedMachineId = fallback;
+            }
+        }
         return new RecipeNode(
                 PlanGraph.newId("rec"),
                 x,
@@ -61,7 +68,7 @@ public record RecipeEntry(
                 null,
                 recipeId,
                 recipeTypeId,
-                machineId,
+                resolvedMachineId,
                 title,
                 inputs,
                 outputs,

@@ -119,7 +119,7 @@
   "planomega.toast.kubejs_saved": "Script KubeJS salvo (copiado %s)",
   "planomega.summary.amperage": "Amperagem e Hatches:",
   "planomega.xei.send_to_planner": "Enviar para o Plan Omega",
-  "planomega.xei.send_button_short": "Ω+",
+  "planomega.xei.send_button_short": "+",
   "planomega.xei.enqueued_recipe": "Adicionado à fila do Plan Omega: %s",
   "planomega.modal.recipe.switch_title": "Trocar Receita: %s",
   "planomega.modal.recipe.switch_empty": "Nenhuma receita alternativa encontrada.",
@@ -154,5 +154,18 @@
   "planomega.hologram.msg.links_shown": "Links de fluxo do holograma: visíveis",
   "planomega.hologram.msg.links_hidden": "Links de fluxo do holograma: ocultos",
   "planomega.hologram.msg.look_at_machine": "Olhe para uma máquina GregTech para fixar um holograma.",
-  "planomega.hologram.msg.not_gt_machine": "O bloco alvo não é uma máquina GregTech."
+  "planomega.hologram.msg.not_gt_machine": "O bloco alvo não é uma máquina GregTech.",
+  "planomega.card.idle": "Ocioso (sem alvo)",
+  "planomega.tooltip.card_hint": "Clique para selecionar • Duplo clique para editar • Botão direito para opções",
+  "planomega.tooltip.chance": "Chance de saída: %s%%",
+  "planomega.tooltip.non_consumed": "Não consumido (catalisador / molde / lente)",
+  "planomega.tooltip.port_hint": "Arraste para conectar • Botão direito para produtor/consumidor",
+  "planomega.machine_chooser.title": "Escolher Máquina",
+  "planomega.machine_chooser.multiblock": "Multibloco (até %s paralelos)",
+  "planomega.machine_chooser.singleblock": "Máquina de bloco único",
+  "planomega.machine_chooser.under_tier": "Abaixo do tier da receita",
+  "planomega.summary.final_outputs": "Saídas Finais",
+  "planomega.summary.byproducts": "Subprodutos",
+  "planomega.ctx.set_port_target": "Definir Taxa Alvo (/s)...",
+  "planomega.ctx.choose_machine": "Escolher Máquina..."
 }

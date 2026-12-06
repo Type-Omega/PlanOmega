@@ -34,6 +34,7 @@ public final class RecipeCatalogManager {
         cachedCatalog = null;
         lastManager = null;
         ItemFluidIconRenderer.clearCache();
+        MachineCatalog.invalidate();
     }
 
     public static RecipeCatalog get() {

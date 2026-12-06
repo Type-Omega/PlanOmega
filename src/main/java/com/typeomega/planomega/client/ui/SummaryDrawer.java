@@ -33,6 +33,9 @@ public final class SummaryDrawer {
     private static final DecimalFormat RATE_FMT = new DecimalFormat("#.##");
 
     private final List<ClickableRow> clickableNodes = new ArrayList<>();
+    private int scrollY = 0;
+    private int contentHeight = 0;
+    private int lastViewportHeight = 0;
 
     public void render(
             GuiGraphics gfx,
@@ -47,24 +50,31 @@ public final class SummaryDrawer {
             int mouseY
     ) {
         clickableNodes.clear();
+        lastViewportHeight = height;
 
         gfx.fill(x, y, x + WIDTH, y + height, Theme.BAR_BG);
         gfx.fill(x, y, x + 1, y + height, Theme.BAR_BORDER);
 
-        int cy = y + 8;
         int padX = x + 10;
         int innerW = WIDTH - 20;
 
-        // Title + Solver Status badge
-        gfx.drawString(font, Component.translatable("planomega.summary.title"), padX, cy, Theme.TEXT_PRIMARY, false);
+        // Fixed header: Title + Solver Status badge
+        int headerY = y + 8;
+        gfx.drawString(font, Component.translatable("planomega.summary.title"), padX, headerY, Theme.TEXT_PRIMARY, false);
         String statusText = statusLabel(result.status());
         int statusColor = statusColor(result.status());
         int sw = font.width(statusText);
-        gfx.drawString(font, statusText, x + WIDTH - sw - 10, cy, statusColor, false);
-        cy += 16;
+        gfx.drawString(font, statusText, x + WIDTH - sw - 10, headerY, statusColor, false);
+        gfx.fill(padX, y + 24, x + WIDTH - 10, y + 25, Theme.BAR_BORDER);
 
-        gfx.fill(padX, cy, x + WIDTH - 10, cy + 1, Theme.BAR_BORDER);
-        cy += 6;
+        int bodyTop = y + 28;
+        int bodyH = Math.max(20, height - 28);
+        int maxScroll = Math.max(0, contentHeight - bodyH);
+        scrollY = Math.max(0, Math.min(maxScroll, scrollY));
+
+        gfx.enableScissor(x + 1, bodyTop, x + WIDTH, y + height);
+        int startY = bodyTop - scrollY;
+        int cy = startY;
 
         if (!result.isSolved()) {
             String msg = result.status() == SolveResult.Status.NO_TARGETS
@@ -74,6 +84,8 @@ public final class SummaryDrawer {
                 gfx.drawString(font, line, padX, cy, Theme.TEXT_MUTED, false);
                 cy += 10;
             }
+            contentHeight = cy - startY + 8;
+            gfx.disableScissor();
             return;
         }
 
@@ -92,14 +104,10 @@ public final class SummaryDrawer {
         cy += 13;
 
         // Per-tier Amperage & Energy Hatch breakdown
-        if (!result.tierAmperage().isEmpty() && cy + 22 < y + height) {
+        if (!result.tierAmperage().isEmpty()) {
             gfx.drawString(font, Component.translatable("planomega.summary.amperage"), padX, cy, Theme.TEXT_PRIMARY, false);
             cy += 11;
-            int tiersShown = 0;
             for (Map.Entry<VoltageTier, Double> entry : result.tierAmperage().entrySet()) {
-                if (cy + 12 > y + height - 6 || tiersShown >= 4) {
-                    break;
-                }
                 double amps = entry.getValue();
                 int ampColor = amps > 16.0 + 1e-6 ? 0xFFEF4444
                         : (amps > 4.0 + 1e-6 ? Theme.ACCENT_AMBER : Theme.ACCENT_TEAL);
@@ -107,44 +115,72 @@ public final class SummaryDrawer {
                         SolveResult.formatTierAmperage(entry.getKey(), amps), innerW);
                 gfx.drawString(font, line, padX + 2, cy, ampColor, false);
                 cy += 11;
-                tiersShown++;
             }
-            cy += 3;
-        } else {
-            cy += 1;
+            cy += 4;
         }
 
         // Raw Material Imports
         cy = renderResourceSection(gfx, font, Component.translatable("planomega.summary.imports").getString(),
-                result.netImports(), padX, cy, innerW, y + height, 0xFFFB923C);
+                result.netImports(), padX, cy, innerW, 0xFFFB923C);
         cy += 6;
 
-        // Net Exports / Byproducts
-        cy = renderResourceSection(gfx, font, Component.translatable("planomega.summary.exports").getString(),
-                result.netExports(), padX, cy, innerW, y + height, Theme.ACCENT_TEAL);
+        // Split netExports into Final Outputs (targeted / sink) vs By-products
+        Map<ResourceKey, Double> finalOutputs = new java.util.LinkedHashMap<>();
+        Map<ResourceKey, Double> byproducts = new java.util.LinkedHashMap<>();
+        java.util.Set<ResourceKey> targetedKeys = collectTargetedKeys(graph);
+        for (Map.Entry<ResourceKey, Double> entry : result.netExports().entrySet()) {
+            if (targetedKeys.contains(entry.getKey())) {
+                finalOutputs.put(entry.getKey(), entry.getValue());
+            } else {
+                byproducts.put(entry.getKey(), entry.getValue());
+            }
+        }
+
+        cy = renderResourceSection(gfx, font, Component.translatable("planomega.summary.final_outputs").getString(),
+                finalOutputs, padX, cy, innerW, Theme.ACCENT_TEAL);
         cy += 6;
 
-        // Bottlenecks (top machines/EU)
-        if (cy + 24 < y + height) {
-            gfx.drawString(font, Component.translatable("planomega.summary.bottlenecks"), padX, cy, Theme.TEXT_PRIMARY, false);
+        if (!byproducts.isEmpty()) {
+            cy = renderResourceSection(gfx, font, Component.translatable("planomega.summary.byproducts").getString(),
+                    byproducts, padX, cy, innerW, 0xFFFBBF24);
+            cy += 6;
+        }
+
+        // Machine Bill (with machine item icons)
+        if (!result.machineBom().isEmpty()) {
+            gfx.drawString(font, Component.translatable("planomega.summary.bom"), padX, cy, Theme.TEXT_PRIMARY, false);
             cy += 12;
 
-            List<NodeSolveStats> sorted = result.nodeStats().values().stream()
-                    .filter(s -> s.craftsPerSecond() > 1e-6)
-                    .sorted(Comparator.comparingDouble((NodeSolveStats s) -> Math.abs(s.totalEut())).reversed()
-                            .thenComparing(Comparator.comparingDouble(NodeSolveStats::machinesExact).reversed()))
-                    .limit(5)
-                    .toList();
+            for (MachineBomEntry bom : result.machineBom()) {
+                ItemFluidIconRenderer.renderMachineIcon(gfx, bom.machineKey(), bom.tier(), padX, cy, 12);
+                String tierName = VoltageTier.byIndex(bom.tier()).shortName();
+                String right = bom.machineCount() + "x " + tierName;
+                int rw = font.width(right);
+                String name = font.plainSubstrByWidth(bom.displayName(), Math.max(24, innerW - rw - 20));
+                gfx.drawString(font, name, padX + 15, cy + 2, Theme.TEXT_SECONDARY, false);
+                gfx.drawString(font, right, padX + innerW - rw, cy + 2, VoltageTier.byIndex(bom.tier()).badgeColor(), false);
+                cy += 14;
+            }
+            cy += 4;
+        }
 
+        // Bottlenecks (top machines/EU)
+        List<NodeSolveStats> sorted = result.nodeStats().values().stream()
+                .filter(s -> s.craftsPerSecond() > 1e-6)
+                .sorted(Comparator.comparingDouble((NodeSolveStats s) -> Math.abs(s.totalEut())).reversed()
+                        .thenComparing(Comparator.comparingDouble(NodeSolveStats::machinesExact).reversed()))
+                .limit(5)
+                .toList();
+        if (!sorted.isEmpty()) {
+            gfx.drawString(font, Component.translatable("planomega.summary.bottlenecks"), padX, cy, Theme.TEXT_PRIMARY, false);
+            cy += 12;
             for (NodeSolveStats stat : sorted) {
-                if (cy + 16 > y + height - 6) {
-                    break;
-                }
                 PlanNode node = graph.nodes().get(stat.nodeId());
                 if (!(node instanceof ProcessNode proc)) {
                     continue;
                 }
-                boolean hovered = mouseX >= padX && mouseX <= padX + innerW && mouseY >= cy && mouseY < cy + 14;
+                boolean hovered = mouseY >= bodyTop && mouseX >= padX && mouseX <= padX + innerW
+                        && mouseY >= cy && mouseY < cy + 14;
                 if (hovered) {
                     gfx.fill(padX - 2, cy - 1, padX + innerW + 2, cy + 13, Theme.BTN_HOVER);
                 }
@@ -153,75 +189,67 @@ public final class SummaryDrawer {
                 int mw = font.width(metric);
                 gfx.drawString(font, label, padX, cy + 2, Theme.TEXT_SECONDARY, false);
                 gfx.drawString(font, metric, padX + innerW - mw, cy + 2, Theme.ACCENT_AMBER, false);
-                clickableNodes.add(new ClickableRow(padX - 2, cy - 1, innerW + 4, 14, proc.id()));
+                if (cy + 14 > bodyTop && cy < y + height) {
+                    clickableNodes.add(new ClickableRow(padX - 2, cy - 1, innerW + 4, 14, proc.id()));
+                }
                 cy += 15;
             }
-        }
-
-        // Machine BOM (grouped by type/tier + multiblock coils/hatches)
-        if (!result.machineBom().isEmpty() && cy + 24 < y + height) {
             cy += 4;
-            gfx.drawString(font, Component.translatable("planomega.summary.bom"), padX, cy, Theme.TEXT_PRIMARY, false);
-            cy += 12;
-
-            int bomShown = 0;
-            for (MachineBomEntry bom : result.machineBom()) {
-                if (cy + 14 > y + height - 6 || bomShown >= 6) {
-                    break;
-                }
-                String tierName = VoltageTier.byIndex(bom.tier()).shortName();
-                StringBuilder extra = new StringBuilder();
-                if (bom.multiblock()) {
-                    if (bom.estimatedCoils() > 0) {
-                        extra.append(bom.estimatedCoils()).append("c");
-                    }
-                    if (bom.parallelHatches() > 0) {
-                        if (extra.length() > 0) extra.append(' ');
-                        extra.append("PH:").append(bom.parallelHatches());
-                    }
-                    int hatches = bom.inputBuses() + bom.outputBuses() + bom.inputHatches() + bom.outputHatches();
-                    if (hatches > 0) {
-                        if (extra.length() > 0) extra.append(' ');
-                        extra.append("H:").append(hatches);
-                    }
-                }
-                String right = extra.isEmpty()
-                        ? bom.machineCount() + "x " + tierName
-                        : bom.machineCount() + "x " + tierName + " [" + extra + "]";
-                int rw = font.width(right);
-                String name = font.plainSubstrByWidth(bom.displayName(), Math.max(24, innerW - rw - 8));
-                gfx.drawString(font, name, padX, cy + 1, Theme.TEXT_SECONDARY, false);
-                gfx.drawString(font, right, padX + innerW - rw, cy + 1, Theme.ACCENT_TEAL, false);
-                cy += 12;
-                bomShown++;
-            }
         }
 
         // Audit / Friction Flags
-        if (audit != null && !audit.flags().isEmpty() && cy + 26 < y + height) {
-            cy += 4;
+        if (audit != null && !audit.flags().isEmpty()) {
             gfx.drawString(font, Component.translatable("planomega.summary.audit", audit.flags().size()),
                     padX, cy, Theme.ACCENT_AMBER, false);
             cy += 12;
 
             for (FrictionFlag flag : audit.flags()) {
-                if (cy + 14 > y + height - 4) {
-                    break;
-                }
-                boolean hovered = flag.nodeId() != null
+                boolean hovered = mouseY >= bodyTop && flag.nodeId() != null
                         && mouseX >= padX && mouseX <= padX + innerW
                         && mouseY >= cy && mouseY < cy + 13;
                 if (hovered) {
                     gfx.fill(padX - 2, cy - 1, padX + innerW + 2, cy + 12, Theme.BTN_HOVER);
                 }
-                String line = font.plainSubstrByWidth("• " + flag.title(), innerW);
+                String line = font.plainSubstrByWidth("\u2022 " + flag.title(), innerW);
                 gfx.drawString(font, line, padX, cy + 1, flag.severity().color(), false);
-                if (flag.nodeId() != null) {
+                if (flag.nodeId() != null && cy + 13 > bodyTop && cy < y + height) {
                     clickableNodes.add(new ClickableRow(padX - 2, cy - 1, innerW + 4, 13, flag.nodeId()));
                 }
                 cy += 13;
             }
         }
+
+        contentHeight = cy - startY + 10;
+        gfx.disableScissor();
+    }
+
+    public boolean mouseScrolled(double delta) {
+        int bodyH = Math.max(20, lastViewportHeight - 28);
+        int maxScroll = Math.max(0, contentHeight - bodyH);
+        if (maxScroll <= 0) {
+            return false;
+        }
+        scrollY = Math.max(0, Math.min(maxScroll, scrollY - (int) Math.round(delta * 18.0)));
+        return true;
+    }
+
+    private static java.util.Set<ResourceKey> collectTargetedKeys(PlanGraph graph) {
+        java.util.Set<ResourceKey> keys = new java.util.HashSet<>();
+        for (PlanNode node : graph.nodes().values()) {
+            if (node instanceof ProcessNode proc) {
+                if (proc.targetRate() != null && proc.targetRate() > 0.0) {
+                    if (proc.targetPortId() != null) {
+                        proc.findPort(proc.targetPortId()).ifPresent(p -> keys.add(p.resource()));
+                    } else if (!proc.outputs().isEmpty()) {
+                        keys.add(proc.outputs().get(0).resource());
+                    }
+                }
+                if (proc.role() == ProcessNode.NodeRole.SINK) {
+                    proc.inputs().forEach(p -> keys.add(p.resource()));
+                }
+            }
+        }
+        return keys;
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button, Consumer<String> onFocusNode) {
@@ -245,12 +273,8 @@ public final class SummaryDrawer {
             int padX,
             int cy,
             int innerW,
-            int maxBottom,
             int accentColor
     ) {
-        if (cy + 20 >= maxBottom) {
-            return cy;
-        }
         gfx.drawString(font, title, padX, cy, Theme.TEXT_PRIMARY, false);
         cy += 12;
 
@@ -259,22 +283,17 @@ public final class SummaryDrawer {
             return cy + 12;
         }
 
-        int shown = 0;
         for (Map.Entry<ResourceKey, Double> entry : map.entrySet()) {
-            if (cy + 14 > maxBottom - 20 || shown >= 7) {
-                break;
-            }
             ResourceKey key = entry.getKey();
             double rate = entry.getValue();
-            ItemFluidIconRenderer.render(gfx, key, padX, cy, 10);
+            ItemFluidIconRenderer.render(gfx, key, padX, cy, 12);
 
             String rateStr = formatRate(key, rate);
             int rw = font.width(rateStr);
-            String name = font.plainSubstrByWidth(key.shortName(), Math.max(24, innerW - rw - 16));
-            gfx.drawString(font, name, padX + 14, cy + 1, Theme.TEXT_SECONDARY, false);
-            gfx.drawString(font, rateStr, padX + innerW - rw, cy + 1, accentColor, false);
-            cy += 13;
-            shown++;
+            String name = font.plainSubstrByWidth(key.shortName(), Math.max(24, innerW - rw - 18));
+            gfx.drawString(font, name, padX + 16, cy + 2, Theme.TEXT_SECONDARY, false);
+            gfx.drawString(font, rateStr, padX + innerW - rw, cy + 2, accentColor, false);
+            cy += 14;
         }
         return cy;
     }

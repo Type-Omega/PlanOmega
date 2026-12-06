@@ -1,12 +1,17 @@
 package com.typeomega.planomega.client.ui;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.typeomega.planomega.model.ResourceKey;
 import com.typeomega.planomega.model.ResourceKind;
+import com.typeomega.planomega.model.VoltageTier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -16,6 +21,9 @@ import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.tags.ITag;
 import net.minecraftforge.registries.tags.ITagManager;
+import org.jetbrains.annotations.Nullable;
+
+import java.awt.Color;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +37,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ItemFluidIconRenderer {
 
     private static final Map<String, ItemStack> ITEM_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Fluid> FLUID_CACHE = new ConcurrentHashMap<>();
     private static final Map<String, Integer> FLUID_COLOR_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Integer> RESOURCE_COLOR_CACHE = new ConcurrentHashMap<>();
     private static final Map<String, List<ItemStack>> TAG_ITEM_CACHE = new ConcurrentHashMap<>();
     private static final Map<String, List<Integer>> TAG_FLUID_COLOR_CACHE = new ConcurrentHashMap<>();
 
@@ -38,14 +48,16 @@ public final class ItemFluidIconRenderer {
 
     public static void clearCache() {
         ITEM_CACHE.clear();
+        FLUID_CACHE.clear();
         FLUID_COLOR_CACHE.clear();
+        RESOURCE_COLOR_CACHE.clear();
         TAG_ITEM_CACHE.clear();
         TAG_FLUID_COLOR_CACHE.clear();
     }
 
     public static void render(GuiGraphics gfx, ResourceKey key, int x, int y, int size) {
         if (key.kind() == ResourceKind.FLUID) {
-            renderFluidSwatch(gfx, resolveFluidColor(key.id()), x, y, size);
+            renderFluid(gfx, key.id(), x, y, size);
             return;
         }
         if (key.kind() == ResourceKind.ENERGY) {
@@ -64,6 +76,104 @@ public final class ItemFluidIconRenderer {
         }
 
         renderItemStack(gfx, stack, x, y, size);
+    }
+
+    /**
+     * Renders a machine definition's item icon, falling back to a tier-colored badge when
+     * no concrete machine item is registered.
+     */
+    public static void renderMachineIcon(
+            GuiGraphics gfx,
+            @Nullable String machineId,
+            int tier,
+            int x,
+            int y,
+            int size
+    ) {
+        if (machineId != null && !machineId.isBlank()) {
+            ItemStack stack = resolveItemStack(machineId);
+            if (!stack.isEmpty()) {
+                renderItemStack(gfx, stack, x, y, size);
+                return;
+            }
+        }
+        int tierColor = VoltageTier.byIndex(tier).badgeColor();
+        gfx.fill(x, y, x + size, y + size, 0xFF0F172A);
+        gfx.fill(x + 1, y + 1, x + size - 1, y + size - 1, Theme.withAlpha(tierColor, 0x55));
+        gfx.fill(x + 3, y + 3, x + size - 3, y + size - 3, tierColor);
+    }
+
+    /**
+     * Returns a distinct, readable ARGB wire color per item or per fluid.
+     */
+    public static int resolveResourceColor(ResourceKey key) {
+        if (key == null) {
+            return ResourceKind.ITEM.color();
+        }
+        return RESOURCE_COLOR_CACHE.computeIfAbsent(key.canonicalId(), k -> {
+            if (key.kind() == ResourceKind.ENERGY) {
+                return ResourceKind.ENERGY.color();
+            }
+            if (key.kind() == ResourceKind.FLUID) {
+                int fluidColor = resolveFluidColor(key.id());
+                if (fluidColor != ResourceKind.FLUID.color()) {
+                    return boostBrightness(fluidColor, 0.72f);
+                }
+            }
+            // Golden-ratio HSB hue distribution so every item/fluid gets a distinct wire color
+            int hash = key.canonicalId().hashCode();
+            float hue = ((hash * 0.618033988749895f) % 1.0f + 1.0f) % 1.0f;
+            float sat = key.kind() == ResourceKind.FLUID ? 0.68f : 0.62f;
+            float bri = 0.88f;
+            int rgb = Color.HSBtoRGB(hue, sat, bri);
+            return 0xFF000000 | (rgb & 0x00FFFFFF);
+        });
+    }
+
+    private static int boostBrightness(int argb, float minBri) {
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        float[] hsb = Color.RGBtoHSB(r, g, b, null);
+        if (hsb[2] < minBri) {
+            hsb[2] = minBri;
+        }
+        if (hsb[1] < 0.35f) {
+            hsb[1] = 0.45f;
+        }
+        return 0xFF000000 | (Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0x00FFFFFF);
+    }
+
+    private static void renderFluid(GuiGraphics gfx, String fluidId, int x, int y, int size) {
+        Fluid fluid = resolveFluid(fluidId);
+        if (fluid != null && fluid != Fluids.EMPTY) {
+            try {
+                IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluid);
+                ResourceLocation still = ext.getStillTexture();
+                if (still != null) {
+                    Minecraft mc = Minecraft.getInstance();
+                    TextureAtlasSprite sprite = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(still);
+                    if (sprite != null) {
+                        int tint = ext.getTintColor();
+                        float a = ((tint >>> 24) & 0xFF) / 255.0f;
+                        if (a <= 0.01f) {
+                            a = 1.0f;
+                        }
+                        float r = ((tint >>> 16) & 0xFF) / 255.0f;
+                        float g = ((tint >>> 8) & 0xFF) / 255.0f;
+                        float b = (tint & 0xFF) / 255.0f;
+                        RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS);
+                        RenderSystem.setShaderColor(r, g, b, a);
+                        gfx.blit(x, y, 0, size, size, sprite);
+                        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+                        return;
+                    }
+                }
+            } catch (Throwable ignored) {
+                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+            }
+        }
+        renderFluidSwatch(gfx, resolveFluidColor(fluidId), x, y, size);
     }
 
     private static void renderTag(GuiGraphics gfx, String tagId, int x, int y, int size) {
@@ -162,7 +272,7 @@ public final class ItemFluidIconRenderer {
         return List.of();
     }
 
-    private static ItemStack resolveItemStack(String id) {
+    public static ItemStack resolveItemStack(String id) {
         return ITEM_CACHE.computeIfAbsent(id, raw -> {
             ResourceLocation rl = ResourceLocation.tryParse(raw);
             if (rl == null) {
@@ -174,6 +284,23 @@ public final class ItemFluidIconRenderer {
             }
             return new ItemStack(item);
         });
+    }
+
+    public static @Nullable Fluid resolveFluid(String id) {
+        Fluid cached = FLUID_CACHE.get(id);
+        if (cached != null) {
+            return cached;
+        }
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl == null) {
+            return null;
+        }
+        Fluid fluid = ForgeRegistries.FLUIDS.getValue(rl);
+        if (fluid != null && fluid != Fluids.EMPTY) {
+            FLUID_CACHE.put(id, fluid);
+            return fluid;
+        }
+        return null;
     }
 
     private static int resolveFluidColor(String id) {

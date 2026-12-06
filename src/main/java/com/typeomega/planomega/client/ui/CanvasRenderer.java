@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -98,6 +99,11 @@ public final class CanvasRenderer {
         }
 
         // 2. Edges
+        List<OrthogonalWireRouter.Rect> obstacles = ctx.orthogonalRouting()
+                ? OrthogonalWireRouter.collectObstacles(ctx.graph())
+                : List.of();
+        List<OrthogonalWireRouter.Segment> priorSegments = new ArrayList<>();
+
         for (PlanEdge edge : ctx.graph().edges().values()) {
             Optional<EdgeEndpoints> ptsOpt = CanvasGeometry.resolveEdgeEndpoints(ctx.graph(), edge);
             if (ptsOpt.isEmpty()) {
@@ -108,8 +114,9 @@ public final class CanvasRenderer {
             boolean hovered = edge.id().equals(ctx.hoveredEdgeId());
             boolean inFlow = flowHighlight.isActive() && flowHighlight.edgeIds().contains(edge.id());
             boolean dimmedByFlow = flowHighlight.isActive() && !inFlow && !selected;
+            boolean deficit = OrthogonalWireRouter.isEdgeDeficit(ctx.graph(), edge, ctx.solveResult());
 
-            int color = edge.resource().kind().color();
+            int color = deficit ? 0xFFEF4444 : ItemFluidIconRenderer.resolveResourceColor(edge.resource());
             if (selected) {
                 color = Theme.ACCENT_TEAL;
             } else if (hovered) {
@@ -117,25 +124,23 @@ public final class CanvasRenderer {
             } else if (dimmedByFlow) {
                 color = Theme.withAlpha(color, 0x45);
             }
-            float thickness = (selected || hovered) ? 3.2f : (inFlow ? 2.9f : (dimmedByFlow ? 1.5f : 2.1f));
-            List<Vec2> wirePoints = ctx.orthogonalRouting()
-                    ? CanvasGeometry.sampleOrthogonal(pts.start(), pts.end())
-                    : CanvasGeometry.sampleBezier(pts.start(), pts.end(), 24);
+            float thickness = (selected || hovered) ? 3.2f : (inFlow ? 2.9f : (dimmedByFlow ? 1.5f : 2.2f));
+            List<Vec2> wirePoints;
+            if (ctx.orthogonalRouting()) {
+                List<Vec2> routed = OrthogonalWireRouter.route(pts.start(), pts.end(), obstacles);
+                wirePoints = OrthogonalWireRouter.applyHops(routed, priorSegments);
+                OrthogonalWireRouter.recordSegments(routed, priorSegments);
+            } else {
+                wirePoints = CanvasGeometry.sampleBezier(pts.start(), pts.end(), 24);
+            }
             drawWire(pose, wirePoints, color, thickness);
 
-            if (ctx.solveResult() != null && ctx.solveResult().isSolved() && ctx.viewport().zoom() >= 0.55) {
-                Double flow = ctx.solveResult().edgeFlows().get(edge.id());
-                if (flow != null && flow > 1e-6) {
-                    Vec2 mid = wireMidpoint(wirePoints, pts.start(), pts.end());
-                    String flowText = edge.resource().kind() == ResourceKind.FLUID
-                            ? AMOUNT_FMT.format(flow) + " mB/s"
-                            : AMOUNT_FMT.format(flow) + "/s";
-                    int fw = font.width(flowText);
-                    int lx = (int) Math.round(mid.x() - fw * 0.5);
-                    int ly = (int) Math.round(mid.y() - 12);
-                    gfx.fill(lx - 3, ly - 1, lx + fw + 3, ly + 9, dimmedByFlow ? 0x660D1117 : 0xCC0D1117);
-                    gfx.drawString(font, flowText, lx, ly, color, false);
-                }
+            if (ctx.viewport().zoom() >= 0.50) {
+                Double flow = (ctx.solveResult() != null && ctx.solveResult().isSolved())
+                        ? ctx.solveResult().edgeFlows().get(edge.id())
+                        : null;
+                Vec2 mid = wireMidpoint(wirePoints, pts.start(), pts.end());
+                drawWireBadge(gfx, font, edge, mid, flow, color, dimmedByFlow, deficit);
             }
         }
 
@@ -150,9 +155,9 @@ public final class CanvasRenderer {
                 end = tmp;
             }
             List<Vec2> previewPoints = ctx.orthogonalRouting()
-                    ? CanvasGeometry.sampleOrthogonal(start, end)
+                    ? OrthogonalWireRouter.route(start, end, obstacles)
                     : CanvasGeometry.sampleBezier(start, end, 24);
-            drawWire(pose, previewPoints, src.port().resource().kind().color(), 2.6f);
+            drawWire(pose, previewPoints, ItemFluidIconRenderer.resolveResourceColor(src.port().resource()), 2.6f);
         }
 
         // 4. Process nodes and sticky notes
@@ -161,7 +166,7 @@ public final class CanvasRenderer {
                 continue;
             }
             if (node instanceof ProcessNode proc) {
-                drawProcessNode(gfx, font, proc, ctx, flowHighlight);
+                CardRenderer.drawProcessNode(gfx, font, proc, ctx, flowHighlight);
             } else if (node instanceof StickyNoteNode note) {
                 drawStickyNote(gfx, font, note, ctx);
             }
@@ -385,188 +390,34 @@ public final class CanvasRenderer {
         }
     }
 
-    private static void drawProcessNode(
+    private static void drawWireBadge(
             GuiGraphics gfx,
             Font font,
-            ProcessNode node,
-            RenderContext ctx,
-            CanvasGeometry.FlowHighlight flowHighlight
+            PlanEdge edge,
+            Vec2 mid,
+            @Nullable Double flow,
+            int wireColor,
+            boolean dimmed,
+            boolean deficit
     ) {
-        int x = (int) Math.round(node.x());
-        int y = (int) Math.round(node.y());
-        int w = (int) Math.round(node.width());
-        int h = (int) Math.round(node.height());
+        String flowText = (flow != null && flow > 1e-6)
+                ? (edge.resource().kind() == ResourceKind.FLUID
+                        ? AMOUNT_FMT.format(flow) + "mB/s"
+                        : AMOUNT_FMT.format(flow) + "/s")
+                : (deficit ? "!" : "");
+        int iconSize = 12;
+        int fw = flowText.isEmpty() ? 0 : font.width(flowText);
+        int padX = 3;
+        int pillW = padX * 2 + iconSize + (fw > 0 ? 3 + fw : 0);
+        int pillH = 16;
+        int px = (int) Math.round(mid.x() - pillW * 0.5);
+        int py = (int) Math.round(mid.y() - pillH * 0.5);
 
-        boolean selected = ctx.selectedNodeIds().contains(node.id());
-        boolean hovered = node.id().equals(ctx.hoveredNodeId());
-        boolean inFlow = flowHighlight.isActive() && flowHighlight.nodeIds().contains(node.id());
-        boolean activeSearch = node.id().equals(ctx.activeSearchNodeId());
-        boolean searchMatch = ctx.searchMatchedNodeIds().contains(node.id());
-        boolean virtual = node.isVirtual();
-        ProcessNode.NodeRole role = node.role();
-        boolean isSource = role == ProcessNode.NodeRole.SOURCE;
-        boolean isSink = role == ProcessNode.NodeRole.SINK;
-
-        int headerBg = isSource ? 0xFF102A24
-                : (isSink ? 0xFF281838
-                : (virtual ? Theme.NODE_VIRTUAL_HEADER_BG : Theme.NODE_HEADER_BG));
-        int defaultBorder = isSource ? Theme.ACCENT_TEAL
-                : (isSink ? 0xFFA855F7
-                : (virtual ? Theme.NODE_VIRTUAL_BORDER
-                : (hovered ? 0xFF64748B : Theme.NODE_BORDER)));
-        int border = selected ? Theme.NODE_SELECTED_BORDER
-                : (activeSearch ? 0xFFFBBF24
-                : (inFlow ? 0xFF93C5FD : defaultBorder));
-
-        // Shadow & body
-        gfx.fill(x + 2, y + 3, x + w + 2, y + h + 3, 0x55000000);
-        gfx.fill(x, y, x + w, y + h, Theme.NODE_BG);
-        gfx.fill(x, y, x + w, y + (int) ProcessNode.HEADER_HEIGHT, headerBg);
-        gfx.fill(x, y + (int) ProcessNode.HEADER_HEIGHT, x + w, y + (int) (ProcessNode.HEADER_HEIGHT + ProcessNode.META_HEIGHT), 0x660B1017);
-
-        if (virtual) {
-            drawDashedOutline(gfx, x, y, w, h, border);
-        } else {
-            drawOutline(gfx, x, y, w, h, border);
-        }
-        if (selected) {
-            drawOutline(gfx, x - 1, y - 1, w + 2, h + 2, Theme.withAlpha(Theme.NODE_SELECTED_BORDER, 0x88));
-        } else if (activeSearch) {
-            drawOutline(gfx, x - 2, y - 2, w + 4, h + 4, 0xCCFBBF24);
-        } else if (searchMatch) {
-            drawOutline(gfx, x - 1, y - 1, w + 2, h + 2, 0x88F59E0B);
-        } else if (inFlow) {
-            drawOutline(gfx, x - 1, y - 1, w + 2, h + 2, 0x6693C5FD);
-        }
-
-        boolean drawText = ctx.viewport().zoom() >= 0.42;
-        VoltageTier tier = VoltageTier.byIndex(node.tier());
-        String tierName = tier.shortName();
-        int badgeW = font.width(tierName) + 8;
-
-        if (drawText) {
-            // Tier pill on top-right
-            int bx = x + w - badgeW - 5;
-            int by = y + 6;
-            gfx.fill(bx, by, bx + badgeW, by + 14, Theme.withAlpha(tier.badgeColor(), 0x38));
-            drawOutline(gfx, bx, by, badgeW, 14, tier.badgeColor());
-            gfx.drawString(font, tierName, bx + 4, by + 3, tier.badgeColor(), false);
-
-            // Title (with role/sandbox tag if virtual or SOURCE/SINK)
-            String prefix = isSource ? "[SRC] " : (isSink ? "[SINK] " : (virtual ? "[SIM] " : ""));
-            int titleColor = isSource ? 0xFF5EEAD4 : (isSink ? 0xFFD8B4FE : (virtual ? 0xFFFDE68A : Theme.TEXT_PRIMARY));
-            int maxTitleW = Math.max(20, w - badgeW - 18);
-            String title = font.plainSubstrByWidth(prefix + node.title(), maxTitleW);
-            gfx.drawString(font, title, x + 7, y + 9, titleColor, false);
-
-            // Metadata subtitle line
-            String meta = formatMetaLine(node);
-            String trimmedMeta = font.plainSubstrByWidth(meta, Math.max(20, w - 12));
-            gfx.drawString(font, trimmedMeta, x + 7, y + (int) ProcessNode.HEADER_HEIGHT + 4, Theme.TEXT_SECONDARY, false);
-        }
-
-        // Divider between inputs & outputs
-        int portTopY = y + (int) (ProcessNode.HEADER_HEIGHT + ProcessNode.META_HEIGHT);
-        gfx.fill(x + w / 2, portTopY + 2, x + w / 2 + 1, y + h - 4, 0x22FFFFFF);
-
-        // Ports
-        int halfW = (w / 2) - 10;
-        for (ResourcePort port : node.inputs()) {
-            drawPort(gfx, font, node, port, true, halfW, drawText, ctx);
-        }
-        for (ResourcePort port : node.outputs()) {
-            drawPort(gfx, font, node, port, false, halfW, drawText, ctx);
-        }
-
-        // Solved stats pill at bottom of card
-        if (drawText && ctx.solveResult() != null && ctx.solveResult().isSolved()) {
-            NodeSolveStats stats = ctx.solveResult().nodeStats().get(node.id());
-            if (stats != null && stats.craftsPerSecond() > 1e-6) {
-                String badge = String.format("%sx (%d) • %s EU/t",
-                        AMOUNT_FMT.format(stats.machinesExact()),
-                        stats.machinesCeil(),
-                        AMOUNT_FMT.format(stats.totalEut()));
-                int bw = font.width(badge) + 8;
-                int bx = x + (w - bw) / 2;
-                int by = y + h + 2;
-                gfx.fill(bx, by, bx + bw, by + 12, 0xEE0F172A);
-                drawOutline(gfx, bx, by, bw, 12, Theme.ACCENT_TEAL);
-                gfx.drawString(font, badge, bx + 4, by + 2, Theme.ACCENT_TEAL, false);
-            }
-        }
-
-        // Audit / Friction flag indicator badge on top-left corner
-        if (ctx.auditReport() != null) {
-            List<FrictionFlag> nodeFlags = ctx.auditReport().forNode(node.id());
-            if (!nodeFlags.isEmpty()) {
-                int flagColor = nodeFlags.stream()
-                        .map(f -> f.severity().color())
-                        .findFirst()
-                        .orElse(Theme.ACCENT_AMBER);
-                String tag = "!" + nodeFlags.size();
-                int tw = font.width(tag) + 15;
-                int fx = x - 2;
-                int fy = y - 10;
-                gfx.fill(fx, fy, fx + tw, fy + 10, 0xEE0D1117);
-                drawOutline(gfx, fx, fy, tw, 10, flagColor);
-                gfx.blit(Theme.ICON_WARNING, fx + 2, fy + 1, 0, 0, 8, 8, 8, 8);
-                gfx.drawString(font, tag, fx + 12, fy + 1, flagColor, false);
-            }
-        }
-    }
-
-    private static void drawPort(
-            GuiGraphics gfx,
-            Font font,
-            ProcessNode node,
-            ResourcePort port,
-            boolean isInput,
-            int maxLabelWidth,
-            boolean drawText,
-            RenderContext ctx
-    ) {
-        Vec2 pos = CanvasGeometry.portWorldPos(node, port);
-        int px = (int) Math.round(pos.x());
-        int py = (int) Math.round(pos.y());
-
-        boolean hovered = ctx.hoveredPort() != null
-                && ctx.hoveredPort().nodeId().equals(node.id())
-                && ctx.hoveredPort().port().id().equals(port.id());
-        boolean wiringSource = ctx.wiringSourcePort() != null
-                && ctx.wiringSourcePort().nodeId().equals(node.id())
-                && ctx.wiringSourcePort().port().id().equals(port.id());
-
-        int baseColor = port.resource().kind().color();
-        int radius = (hovered || wiringSource) ? 5 : 4;
-        gfx.fill(px - radius, py - radius, px + radius, py + radius, (hovered || wiringSource) ? 0xFFFFFFFF : baseColor);
-        gfx.fill(px - radius + 1, py - radius + 1, px + radius - 1, py + radius - 1,
-                port.catalyst() ? 0xFF0F172A : baseColor);
-
-        if (!drawText) {
-            return;
-        }
-        boolean drawIcon = ctx.viewport().zoom() >= 0.55;
-        int iconSize = 10;
-        String qty = formatPortAmount(port);
-        String text = qty + " " + port.displayLabel();
-        int textBudget = Math.max(12, maxLabelWidth - (drawIcon ? iconSize + 4 : 0));
-        String clipped = font.plainSubstrByWidth(text, textBudget);
-        int textColor = port.catalyst() ? 0xFFC4B5FD : Theme.TEXT_PRIMARY;
-        if (isInput) {
-            int textX = px + 8;
-            if (drawIcon) {
-                ItemFluidIconRenderer.render(gfx, port.resource(), px + 7, py - 5, iconSize);
-                textX += iconSize + 3;
-            }
-            gfx.drawString(font, clipped, textX, py - 4, textColor, false);
-        } else {
-            int tw = font.width(clipped);
-            int textX = px - 8 - tw;
-            if (drawIcon) {
-                ItemFluidIconRenderer.render(gfx, port.resource(), px - 7 - iconSize, py - 5, iconSize);
-                textX -= (iconSize + 3);
-            }
-            gfx.drawString(font, clipped, textX, py - 4, textColor, false);
+        gfx.fill(px, py, px + pillW, py + pillH, dimmed ? 0x880D1117 : 0xEE0D1117);
+        drawOutline(gfx, px, py, pillW, pillH, dimmed ? Theme.withAlpha(wireColor, 0x55) : wireColor);
+        ItemFluidIconRenderer.render(gfx, edge.resource(), px + padX, py + 2, iconSize);
+        if (fw > 0) {
+            gfx.drawString(font, flowText, px + padX + iconSize + 3, py + 4, deficit ? 0xFFEF4444 : wireColor, false);
         }
     }
 
@@ -688,61 +539,6 @@ public final class CanvasRenderer {
         gfx.fill(x, y + h - 1, x + w, y + h, color);
         gfx.fill(x, y, x + 1, y + h, color);
         gfx.fill(x + w - 1, y, x + w, y + h, color);
-    }
-
-    private static void drawDashedOutline(GuiGraphics gfx, int x, int y, int w, int h, int color) {
-        int dash = 6;
-        int gap = 4;
-        for (int dx = 0; dx < w; dx += dash + gap) {
-            int segEnd = Math.min(w, dx + dash);
-            gfx.fill(x + dx, y, x + segEnd, y + 1, color);
-            gfx.fill(x + dx, y + h - 1, x + segEnd, y + h, color);
-        }
-        for (int dy = 0; dy < h; dy += dash + gap) {
-            int segEnd = Math.min(h, dy + dash);
-            gfx.fill(x, y + dy, x + 1, y + segEnd, color);
-            gfx.fill(x + w - 1, y + dy, x + w, y + segEnd, color);
-        }
-    }
-
-    private static String formatMetaLine(ProcessNode node) {
-        StringBuilder sb = new StringBuilder();
-        if (node.eut() != 0) {
-            sb.append(node.eut()).append(" EU/t");
-        } else {
-            sb.append("0 EU/t");
-        }
-        sb.append(" • ").append(AMOUNT_FMT.format(node.durationTicks() / 20.0)).append("s");
-        if (node.circuit() != null) {
-            sb.append(" • C").append(node.circuit());
-        }
-        if (node.coilTemp() > 0) {
-            sb.append(" • ").append(node.coilTemp()).append("K");
-        }
-        if (node.cleanroom()) {
-            sb.append(" • CR");
-        }
-        if (node instanceof RecipeNode r && r.targetRate() != null) {
-            sb.append(" • Target ").append(AMOUNT_FMT.format(r.targetRate())).append("/s");
-        } else if (node instanceof VirtualRecipeNode v && v.targetRate() != null) {
-            sb.append(" • Target ").append(AMOUNT_FMT.format(v.targetRate())).append("/s");
-        }
-        return sb.toString();
-    }
-
-    private static String formatPortAmount(ResourcePort port) {
-        String base = AMOUNT_FMT.format(port.amount());
-        if (port.resource().kind() == ResourceKind.FLUID) {
-            base += "mB";
-        } else if (port.resource().kind() == ResourceKind.ENERGY) {
-            base += "EU";
-        } else {
-            base += "x";
-        }
-        if (port.chance() < 0.9999) {
-            base += " (" + (int) Math.round(port.chance() * 100) + "%)";
-        }
-        return base;
     }
 
     private static int darken(int argb, float factor) {

@@ -50,6 +50,9 @@ public final class CanvasGeometry {
         if (node instanceof GroupNode g && g.collapsed()) {
             return GroupNode.COLLAPSED_HEIGHT;
         }
+        if (node instanceof ProcessNode proc) {
+            return Math.max(proc.height(), ProcessNode.preferredHeight(proc.inputs().size(), proc.outputs().size()));
+        }
         return node.height();
     }
 
@@ -182,6 +185,9 @@ public final class CanvasGeometry {
     public static @Nullable PlanEdge findEdgeAt(PlanGraph graph, double wx, double wy, boolean orthogonal) {
         double maxD2 = EDGE_HIT_DISTANCE * EDGE_HIT_DISTANCE;
         PlanEdge closest = null;
+        List<OrthogonalWireRouter.Rect> obstacles = orthogonal
+                ? OrthogonalWireRouter.collectObstacles(graph)
+                : List.of();
         for (PlanEdge edge : graph.edges().values()) {
             Optional<EdgeEndpoints> ptsOpt = resolveEdgeEndpoints(graph, edge);
             if (ptsOpt.isEmpty()) {
@@ -189,7 +195,7 @@ public final class CanvasGeometry {
             }
             EdgeEndpoints pts = ptsOpt.get();
             double d2 = orthogonal
-                    ? distanceSqToPolyline(wx, wy, sampleOrthogonal(pts.start(), pts.end()))
+                    ? distanceSqToPolyline(wx, wy, OrthogonalWireRouter.route(pts.start(), pts.end(), obstacles))
                     : distanceSqToBezier(wx, wy, pts.start(), pts.end(), 18);
             if (d2 <= maxD2) {
                 maxD2 = d2;

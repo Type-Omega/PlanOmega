@@ -11,11 +11,11 @@ import java.util.Optional;
  */
 public sealed interface ProcessNode extends PlanNode permits RecipeNode, VirtualRecipeNode {
 
-    double DEFAULT_WIDTH = 210.0;
-    double HEADER_HEIGHT = 28.0;
-    double META_HEIGHT = 16.0;
-    double PORT_ROW_HEIGHT = 18.0;
-    double FOOTER_PADDING = 10.0;
+    double DEFAULT_WIDTH = 264.0;
+    double HEADER_HEIGHT = 26.0;
+    double META_HEIGHT = 18.0;
+    double PORT_ROW_HEIGHT = 24.0;
+    double FOOTER_PADDING = 22.0;
 
     List<Integer> PARALLEL_OPTIONS = List.of(1, 4, 16, 64, 256);
 

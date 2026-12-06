@@ -71,7 +71,7 @@ public final class EmiPlanOmegaPlugin implements EmiPlugin {
             gfx.fill(x + w - 1, y, x + w, y + h, border);
 
             Font font = Minecraft.getInstance().font;
-            String glyph = "Ω";
+            String glyph = "+";
             int gw = font.width(glyph);
             gfx.drawString(font, glyph, x + (w - gw) / 2, y + 2, hovered ? 0xFF5EEAD4 : 0xFFCBD5E1, false);
         }

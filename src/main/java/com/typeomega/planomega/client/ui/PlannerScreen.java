@@ -84,7 +84,7 @@ public final class PlannerScreen extends Screen {
     private @Nullable String selectedEdgeId;
     private boolean showGrid = true;
     private boolean snapToGrid = true;
-    private boolean orthogonalRouting = false;
+    private boolean orthogonalRouting = true;
     private boolean summaryOpen = true;
 
     // Floating Quick Search (Ctrl+F)
@@ -355,8 +355,8 @@ public final class PlannerScreen extends Screen {
             if (activeModal.isClosed()) {
                 activeModal = null;
             }
-        } else if (activeContextMenu == null) {
-            renderHoverTooltips(gfx, mouseX, mouseY, hoveredAuditNode, hoveredPort);
+        } else if (activeContextMenu == null && !draggingNodes && !panning && !drawingMarquee) {
+            renderHoverTooltips(gfx, mouseX, mouseY, hoveredAuditNode, hoveredPort, hoveredNode);
         }
     }
 
@@ -410,7 +410,8 @@ public final class PlannerScreen extends Screen {
             int mouseX,
             int mouseY,
             @Nullable ProcessNode hoveredAuditNode,
-            @Nullable PortHit hoveredPort
+            @Nullable PortHit hoveredPort,
+            @Nullable PlanNode hoveredNode
     ) {
         if (mouseY < toolbarHeight) {
             for (ToolbarButton btn : toolbarButtons) {
@@ -502,6 +503,14 @@ public final class PlannerScreen extends Screen {
             }
 
             gfx.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            return;
+        }
+
+        if (hoveredNode instanceof ProcessNode proc) {
+            NodeSolveStats stats = (solveResult != null && solveResult.isSolved())
+                    ? solveResult.nodeStats().get(proc.id())
+                    : null;
+            RecipeTooltipRenderer.renderCardTooltip(gfx, this.font, proc, stats, mouseX, mouseY, this.width, this.height);
         }
     }
 
@@ -782,6 +791,11 @@ public final class PlannerScreen extends Screen {
         if (activeModal != null) {
             return activeModal.mouseScrolled(delta);
         }
+        if (summaryOpen && mouseX >= viewport.viewWidth() && mouseY >= toolbarHeight + TAB_BAR_HEIGHT && mouseY < this.height - STATUS_HEIGHT) {
+            if (summaryDrawer.mouseScrolled(delta)) {
+                return true;
+            }
+        }
         if (viewport.isPointInside(mouseX, mouseY)) {
             double factor = delta > 0 ? 1.12 : (1.0 / 1.12);
             viewport.zoomAtScreen(mouseX, mouseY, factor);
@@ -1006,56 +1020,74 @@ public final class PlannerScreen extends Screen {
     }
 
     private void insertRecipeAtCenter(RecipeEntry entry) {
-        double wx = CanvasViewport.snap(viewport.camX() - 105.0, snapToGrid);
+        double wx = CanvasViewport.snap(viewport.camX() - ProcessNode.DEFAULT_WIDTH * 0.5, snapToGrid);
         double wy = CanvasViewport.snap(viewport.camY() - 55.0, snapToGrid);
-        RecipeNode node = entry.toRecipeNode(wx, wy);
-        commitMutation(graph.withNode(node));
-        selectedNodeIds.clear();
-        selectedNodeIds.add(node.id());
-        showToast(Component.translatable("planomega.toast.added_recipe", entry.title()).getString());
+        maybeChooseMachineThen(entry, wx, wy, node -> {
+            commitMutation(graph.withNode(node));
+            selectedNodeIds.clear();
+            selectedNodeIds.add(node.id());
+            showToast(Component.translatable("planomega.toast.added_recipe", entry.title()).getString());
+        });
     }
 
     private void insertAndWireRecipe(RecipeEntry entry, PlanNode anchor, PortHit anchorPort, boolean anchorIsInput) {
-        double offsetX = anchorIsInput ? -270.0 : anchor.width() + 60.0;
+        double offsetX = anchorIsInput ? -(ProcessNode.DEFAULT_WIDTH + 64.0) : anchor.width() + 64.0;
         double wx = CanvasViewport.snap(anchor.x() + offsetX, snapToGrid);
         double wy = CanvasViewport.snap(anchorPort.worldPos().y() - 48.0, snapToGrid);
-        RecipeNode newNode = entry.toRecipeNode(wx, wy);
-        PlanGraph next = graph.withNode(newNode);
+        maybeChooseMachineThen(entry, wx, wy, newNode -> {
+            PlanGraph next = graph.withNode(newNode);
 
-        List<ResourcePort> candidates = anchorIsInput ? newNode.outputs() : newNode.inputs();
-        ResourceKey targetKey = anchorPort.port().resource();
-        ResourcePort matched = null;
-        for (ResourcePort candidate : candidates) {
-            if (candidate.resource().equals(targetKey)) {
-                matched = candidate;
-                break;
-            }
-        }
-        if (matched == null) {
+            List<ResourcePort> candidates = anchorIsInput ? newNode.outputs() : newNode.inputs();
+            ResourceKey targetKey = anchorPort.port().resource();
+            ResourcePort matched = null;
             for (ResourcePort candidate : candidates) {
-                if (candidate.resource().isCompatibleWith(targetKey)) {
+                if (candidate.resource().equals(targetKey)) {
                     matched = candidate;
                     break;
                 }
             }
-        }
-        if (matched != null) {
-            String fromNode = anchorIsInput ? newNode.id() : anchor.id();
-            String fromPort = anchorIsInput ? matched.id() : anchorPort.port().id();
-            String toNode = anchorIsInput ? anchor.id() : newNode.id();
-            String toPort = anchorIsInput ? anchorPort.port().id() : matched.id();
-            if (next.canConnect(fromNode, fromPort, toNode, toPort)) {
-                next = next.withEdge(new PlanEdge(
-                        PlanGraph.newId("edge"),
-                        fromNode, fromPort, toNode, toPort,
-                        matched.resource(),
-                        true
-                ));
+            if (matched == null) {
+                for (ResourcePort candidate : candidates) {
+                    if (candidate.resource().isCompatibleWith(targetKey)) {
+                        matched = candidate;
+                        break;
+                    }
+                }
             }
+            if (matched != null) {
+                String fromNode = anchorIsInput ? newNode.id() : anchor.id();
+                String fromPort = anchorIsInput ? matched.id() : anchorPort.port().id();
+                String toNode = anchorIsInput ? anchor.id() : newNode.id();
+                String toPort = anchorIsInput ? anchorPort.port().id() : matched.id();
+                if (next.canConnect(fromNode, fromPort, toNode, toPort)) {
+                    next = next.withEdge(new PlanEdge(
+                            PlanGraph.newId("edge"),
+                            fromNode, fromPort, toNode, toPort,
+                            matched.resource(),
+                            true
+                    ));
+                }
+            }
+            commitMutation(next);
+            selectedNodeIds.clear();
+            selectedNodeIds.add(newNode.id());
+        });
+    }
+
+    private void maybeChooseMachineThen(
+            RecipeEntry entry,
+            double wx,
+            double wy,
+            java.util.function.Consumer<RecipeNode> onReady
+    ) {
+        RecipeNode base = entry.toRecipeNode(wx, wy);
+        var choices = com.typeomega.planomega.recipe.MachineCatalog.machinesForRecipeType(entry.recipeTypeId());
+        if (choices.size() > 1) {
+            openModal(new MachineChooserModal(entry.title(), entry.tier(), choices, chosen ->
+                    onReady.accept(MachineChooserModal.applyMachineChoice(base, chosen))));
+        } else {
+            onReady.accept(base);
         }
-        commitMutation(next);
-        selectedNodeIds.clear();
-        selectedNodeIds.add(newNode.id());
     }
 
     /**
@@ -1384,6 +1416,17 @@ public final class PlannerScreen extends Screen {
                         0xFFA855F7,
                         () -> createSinkForPort(portHit)
                 ));
+                if (graph.nodes().get(portHit.nodeId()) instanceof ProcessNode proc) {
+                    items.add(new ContextMenuItem(
+                            Component.translatable("planomega.ctx.set_port_target").getString(),
+                            Theme.ACCENT_AMBER,
+                            () -> openModal(new PlannerModal.NodeConfigModal(
+                                    proc,
+                                    updated -> commitMutation(graph.withNode(updated)),
+                                    this::cloneToSandboxAndEdit
+                            ))
+                    ));
+                }
             }
             if (connected) {
                 items.add(new ContextMenuItem(
@@ -1415,6 +1458,15 @@ public final class PlannerScreen extends Screen {
                         ))
                 ));
                 if (proc instanceof RecipeNode recipe) {
+                    var machineChoices = com.typeomega.planomega.recipe.MachineCatalog.machinesForRecipeType(recipe.recipeTypeId());
+                    if (machineChoices.size() > 1) {
+                        items.add(new ContextMenuItem(
+                                Component.translatable("planomega.ctx.choose_machine").getString(),
+                                Theme.ACCENT_TEAL,
+                                () -> openModal(new MachineChooserModal(recipe.title(), recipe.tier(), machineChoices, chosen ->
+                                        commitMutation(graph.withNode(MachineChooserModal.applyMachineChoice(recipe, chosen)))))
+                        ));
+                    }
                     items.add(new ContextMenuItem(
                             Component.translatable("planomega.ctx.switch_recipe").getString(),
                             Theme.ACCENT_TEAL,
@@ -2248,25 +2300,21 @@ public final class PlannerScreen extends Screen {
 
     private void consumePendingXeiQueue() {
         List<RecipeEntry> queuedRecipes = PendingRecipeQueue.drainAll();
-        if (!queuedRecipes.isEmpty()) {
+        if (queuedRecipes.size() == 1) {
+            insertRecipeAtCenter(queuedRecipes.get(0));
+        } else if (!queuedRecipes.isEmpty()) {
             PlanGraph next = graph;
-            RecipeNode lastNode = null;
             selectedNodeIds.clear();
             for (int i = 0; i < queuedRecipes.size(); i++) {
                 RecipeEntry entry = queuedRecipes.get(i);
-                double wx = CanvasViewport.snap(viewport.camX() - 105.0 + i * 32.0, snapToGrid);
+                double wx = CanvasViewport.snap(viewport.camX() - ProcessNode.DEFAULT_WIDTH * 0.5 + i * 32.0, snapToGrid);
                 double wy = CanvasViewport.snap(viewport.camY() - 55.0 + i * 24.0, snapToGrid);
                 RecipeNode node = entry.toRecipeNode(wx, wy);
                 next = next.withNode(node);
                 selectedNodeIds.add(node.id());
-                lastNode = node;
             }
             commitMutation(next);
-            if (queuedRecipes.size() == 1 && lastNode != null) {
-                showToast(Component.translatable("planomega.toast.added_recipe", queuedRecipes.get(0).title()).getString());
-            } else {
-                showToast(Component.translatable("planomega.toast.received_queued", queuedRecipes.size()).getString());
-            }
+            showToast(Component.translatable("planomega.toast.received_queued", queuedRecipes.size()).getString());
         }
 
         List<PlanGraph> queuedSubgraphs = PendingRecipeQueue.drainSubgraphs();

@@ -119,7 +119,7 @@
   "planomega.toast.kubejs_saved": "Saved KubeJS script (copied %s)",
   "planomega.summary.amperage": "Amperage & Hatches:",
   "planomega.xei.send_to_planner": "Send to Plan Omega",
-  "planomega.xei.send_button_short": "Ω+",
+  "planomega.xei.send_button_short": "+",
   "planomega.xei.enqueued_recipe": "Queued for Plan Omega: %s",
   "planomega.modal.recipe.switch_title": "Switch Recipe: %s",
   "planomega.modal.recipe.switch_empty": "No alternative recipes found.",
@@ -154,5 +154,18 @@
   "planomega.hologram.msg.links_shown": "Hologram flow links: shown",
   "planomega.hologram.msg.links_hidden": "Hologram flow links: hidden",
   "planomega.hologram.msg.look_at_machine": "Look at a GregTech machine to pin a hologram.",
-  "planomega.hologram.msg.not_gt_machine": "Target block is not a GregTech machine."
+  "planomega.hologram.msg.not_gt_machine": "Target block is not a GregTech machine.",
+  "planomega.card.idle": "Idle (no target)",
+  "planomega.tooltip.card_hint": "Click to select • Double-click to edit • Right-click for options",
+  "planomega.tooltip.chance": "Output chance: %s%%",
+  "planomega.tooltip.non_consumed": "Not consumed (catalyst / mold / lens)",
+  "planomega.tooltip.port_hint": "Drag to wire • Right-click to add producer/consumer",
+  "planomega.machine_chooser.title": "Choose Machine",
+  "planomega.machine_chooser.multiblock": "Multiblock (up to %s parallel)",
+  "planomega.machine_chooser.singleblock": "Single-block machine",
+  "planomega.machine_chooser.under_tier": "Below recipe tier",
+  "planomega.summary.final_outputs": "Final Outputs",
+  "planomega.summary.byproducts": "By-products",
+  "planomega.ctx.set_port_target": "Set Target Rate (/s)...",
+  "planomega.ctx.choose_machine": "Choose Machine..."
 }

@@ -119,7 +119,7 @@
   "planomega.toast.kubejs_saved": "已保存 KubeJS 脚本（已复制 %s）",
   "planomega.summary.amperage": "电流与能源仓:",
   "planomega.xei.send_to_planner": "发送到 Plan Omega",
-  "planomega.xei.send_button_short": "Ω+",
+  "planomega.xei.send_button_short": "+",
   "planomega.xei.enqueued_recipe": "已加入 Plan Omega 队列: %s",
   "planomega.modal.recipe.switch_title": "切换配方: %s",
   "planomega.modal.recipe.switch_empty": "未找到替代配方。",
@@ -154,5 +154,18 @@
   "planomega.hologram.msg.links_shown": "全息流向连线: 已显示",
   "planomega.hologram.msg.links_hidden": "全息流向连线: 已隐藏",
   "planomega.hologram.msg.look_at_machine": "请注视一台 GregTech 机器以固定全息图。",
-  "planomega.hologram.msg.not_gt_machine": "目标方块不是 GregTech 机器。"
+  "planomega.hologram.msg.not_gt_machine": "目标方块不是 GregTech 机器。",
+  "planomega.card.idle": "空闲（无目标）",
+  "planomega.tooltip.card_hint": "左键选中 • 双击编辑 • 右键打开菜单",
+  "planomega.tooltip.chance": "产出概率: %s%%",
+  "planomega.tooltip.non_consumed": "不消耗（催化剂 / 模具 / 透镜）",
+  "planomega.tooltip.port_hint": "拖拽连线 • 右键添加生产/消耗配方",
+  "planomega.machine_chooser.title": "选择机器",
+  "planomega.machine_chooser.multiblock": "多方块机器（最多 %s 并行）",
+  "planomega.machine_chooser.singleblock": "单方块机器",
+  "planomega.machine_chooser.under_tier": "低于配方电压等级",
+  "planomega.summary.final_outputs": "最终产物",
+  "planomega.summary.byproducts": "副产物",
+  "planomega.ctx.set_port_target": "设置目标速率 (/s)...",
+  "planomega.ctx.choose_machine": "选择机器..."
 }

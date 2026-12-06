@@ -322,18 +322,30 @@ public final class RecipeSearchModal extends PlannerModal {
             gfx.fill(rx, ry, rx + listW, ry + ROW_HEIGHT - 2, bg);
             drawOutline(gfx, rx, ry, listW, ROW_HEIGHT - 2, border);
 
-            if (!entry.outputs().isEmpty()) {
-                ItemFluidIconRenderer.render(gfx, entry.outputs().get(0).resource(), rx + 5, ry + 5, 16);
-            } else if (!entry.inputs().isEmpty()) {
-                ItemFluidIconRenderer.render(gfx, entry.inputs().get(0).resource(), rx + 5, ry + 5, 16);
+            int iconX = rx + 5;
+            int shownIn = Math.min(2, entry.inputs().size());
+            for (int ii = 0; ii < shownIn; ii++) {
+                ItemFluidIconRenderer.render(gfx, entry.inputs().get(ii).resource(), iconX, ry + 5, 14);
+                iconX += 15;
             }
+            if (shownIn > 0 && !entry.outputs().isEmpty()) {
+                gfx.drawString(font, "\u2192", iconX, ry + 8, Theme.ACCENT_TEAL, false);
+                iconX += 8;
+            }
+            int shownOut = Math.min(2, entry.outputs().size());
+            for (int oi = 0; oi < shownOut; oi++) {
+                ItemFluidIconRenderer.render(gfx, entry.outputs().get(oi).resource(), iconX, ry + 5, 14);
+                iconX += 15;
+            }
+            int textStart = Math.max(rx + 26, iconX + 4);
+            int textBudget = Math.max(40, listW - (textStart - rx) - 110);
 
-            String title = font.plainSubstrByWidth(entry.title(), listW - 170);
-            gfx.drawString(font, title, rx + 26, ry + 4, Theme.TEXT_PRIMARY, false);
+            String title = font.plainSubstrByWidth(entry.title(), textBudget);
+            gfx.drawString(font, title, textStart, ry + 4, Theme.TEXT_PRIMARY, false);
 
             String sub = formatSubtitle(entry);
-            String subClipped = font.plainSubstrByWidth(sub, listW - 170);
-            gfx.drawString(font, subClipped, rx + 26, ry + 15, Theme.TEXT_SECONDARY, false);
+            String subClipped = font.plainSubstrByWidth(sub, textBudget);
+            gfx.drawString(font, subClipped, textStart, ry + 15, Theme.TEXT_SECONDARY, false);
 
             VoltageTier tier = VoltageTier.fromEut(entry.eut());
             String rightBadge = entry.eut() != 0
