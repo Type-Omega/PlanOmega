@@ -12,7 +12,7 @@
   "planomega.toolbar.grid": "Grid",
   "planomega.toolbar.snap": "Snap",
   "planomega.toolbar.fit": "Fit",
-  "planomega.toolbar.layout": "Layout",
+  "planomega.toolbar.layout": "Arrange",
   "planomega.toolbar.export": "Export",
   "planomega.toolbar.summary": "Summary",
   "planomega.toolbar.plans": "Plans",
@@ -167,5 +167,16 @@
   "planomega.summary.final_outputs": "Final Outputs",
   "planomega.summary.byproducts": "By-products",
   "planomega.ctx.set_port_target": "Set Target Rate (/s)...",
-  "planomega.ctx.choose_machine": "Choose Machine..."
+  "planomega.ctx.choose_machine": "Choose Machine...",
+  "planomega.overview.title": "OVERVIEW",
+  "planomega.overview.inputs": "INPUTS",
+  "planomega.overview.outputs": "OUTPUTS",
+  "planomega.overview.internal": "INTERNAL",
+  "planomega.overview.machines": "MACHINES",
+  "planomega.toolbar.unit_s": "/s",
+  "planomega.toolbar.unit_m": "/m",
+  "planomega.toolbar.unit_hr": "/hr",
+  "planomega.toolbar.unit_eut": "EU/t",
+  "planomega.toolbar.unit_amps": "Amps",
+  "planomega.machine_chooser.dropdown_header": "MACHINES THAT RUN THIS RECIPE"
 }

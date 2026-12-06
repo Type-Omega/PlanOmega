@@ -6,7 +6,7 @@
 - **License:** MIT License
 - **Copyright:** Copyright (c) 2026 Sbancuz
 
-The reworked planning board in PlanOmega (`CardRenderer`, `OrthogonalWireRouter`, `ItemFluidIconRenderer`, `MachineChooserModal`, and `SummaryDrawer`) was designed and written for Minecraft 1.20.1 Forge / GTCEu Modern, taking visual and behavioral inspiration from GTNH Planner's clean card layout (`docs/design/card-redesign.md`), schematic wire jumper hops (`WireHops`), and golden-ratio HSB header/resource color distribution (`PlannerColors`).
+The reworked planning board in PlanOmega (`Theme`, `CardLayout`, `CardPaint`, `CardRenderer`, `DrawerCardRenderer`, `OverviewRail`, `MachineDropdownPopup`, `CanvasRenderer`, `OrthogonalWireRouter`, and `ItemFluidIconRenderer`) was designed and written for Minecraft 1.20.1 Forge / GTCEu Modern, porting and adapting layout geometry, bevel/well/tile painting primitives, golden-ratio HSB resource coloring, GT voltage tier badges, and overview rail structure from GTNH Planner (`CardLayout`, `CardPaint`, `DrawerPaint`, `Hyb`, `OverviewRail`, and `docs/design/card-redesign.md`).
 
 ```
 MIT License

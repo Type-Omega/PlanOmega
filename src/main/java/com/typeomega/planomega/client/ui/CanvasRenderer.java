@@ -36,6 +36,7 @@ import org.joml.Matrix4f;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -67,7 +68,12 @@ public final class CanvasRenderer {
             @Nullable SolveResult solveResult,
             @Nullable AuditReport auditReport,
             Set<String> searchMatchedNodeIds,
-            @Nullable String activeSearchNodeId
+            @Nullable String activeSearchNodeId,
+            RateFormatter.RateUnit rateUnit,
+            boolean showEut,
+            Set<String> collapsedDrawerIds,
+            Map<String, DrawerCardRenderer.RateMode> drawerRateModes,
+            Set<String> hologramPinnedNodeIds
     ) {
     }
 
@@ -116,7 +122,7 @@ public final class CanvasRenderer {
             boolean dimmedByFlow = flowHighlight.isActive() && !inFlow && !selected;
             boolean deficit = OrthogonalWireRouter.isEdgeDeficit(ctx.graph(), edge, ctx.solveResult());
 
-            int color = deficit ? 0xFFEF4444 : ItemFluidIconRenderer.resolveResourceColor(edge.resource());
+            int color = deficit ? Theme.RED_INK : ItemFluidIconRenderer.resolveResourceColor(edge.resource());
             if (selected) {
                 color = Theme.ACCENT_TEAL;
             } else if (hovered) {
@@ -124,7 +130,11 @@ public final class CanvasRenderer {
             } else if (dimmedByFlow) {
                 color = Theme.withAlpha(color, 0x45);
             }
-            float thickness = (selected || hovered) ? 3.2f : (inFlow ? 2.9f : (dimmedByFlow ? 1.5f : 2.2f));
+            Double flowVal = (ctx.solveResult() != null && ctx.solveResult().isSolved())
+                    ? ctx.solveResult().edgeFlows().get(edge.id())
+                    : null;
+            float flowBoost = flowVal != null && flowVal > 0 ? Math.min(2.0f, (float) (Math.log10(1.0 + flowVal) * 0.65)) : 0.0f;
+            float thickness = (selected || hovered) ? 6.2f : (inFlow ? 5.6f : (dimmedByFlow ? 3.0f : 4.2f + flowBoost));
             List<Vec2> wirePoints;
             if (ctx.orthogonalRouting()) {
                 List<Vec2> routed = OrthogonalWireRouter.route(pts.start(), pts.end(), obstacles);
@@ -136,13 +146,13 @@ public final class CanvasRenderer {
             drawWire(pose, wirePoints, color, thickness);
 
             if (ctx.viewport().zoom() >= 0.50) {
-                Double flow = (ctx.solveResult() != null && ctx.solveResult().isSolved())
-                        ? ctx.solveResult().edgeFlows().get(edge.id())
-                        : null;
                 Vec2 mid = wireMidpoint(wirePoints, pts.start(), pts.end());
-                drawWireBadge(gfx, font, edge, mid, flow, color, dimmedByFlow, deficit);
+                drawWireBadge(gfx, font, edge, mid, flowVal, color, dimmedByFlow, deficit);
             }
         }
+
+        // Unconnected port stubs (short coloured tabs with an arrow at the card edge)
+        drawUnconnectedPortStubs(pose, ctx);
 
         // 3. Live wiring preview
         if (ctx.wiringSourcePort() != null) {
@@ -157,7 +167,7 @@ public final class CanvasRenderer {
             List<Vec2> previewPoints = ctx.orthogonalRouting()
                     ? OrthogonalWireRouter.route(start, end, obstacles)
                     : CanvasGeometry.sampleBezier(start, end, 24);
-            drawWire(pose, previewPoints, ItemFluidIconRenderer.resolveResourceColor(src.port().resource()), 2.6f);
+            drawWire(pose, previewPoints, ItemFluidIconRenderer.resolveResourceColor(src.port().resource()), 4.8f);
         }
 
         // 4. Process nodes and sticky notes
@@ -331,12 +341,13 @@ public final class CanvasRenderer {
     }
 
     private static void drawGrid(GuiGraphics gfx, CanvasViewport vp) {
-        double step = CanvasViewport.GRID_STEP;
-        // Double grid spacing when zoomed far out so lines never crowd into solid fill
-        while (step * vp.zoom() < 10.0) {
-            step *= 4.0;
+        // EN: Sparse dot grid over dark charcoal canvas (GTNH Planner style).
+        // PT: Grade esparsa de pontos sobre fundo carvão escuro (estilo GTNH Planner).
+        // ZH: 深炭灰画布上的稀疏点阵网格（GTNH Planner 风格）。
+        double step = 24.0;
+        while (step * vp.zoom() < 12.0) {
+            step *= 2.0;
         }
-        double majorStep = step * 5.0;
 
         double left = vp.screenToWorldX(vp.viewX());
         double right = vp.screenToWorldX(vp.viewX() + vp.viewWidth());
@@ -344,23 +355,19 @@ public final class CanvasRenderer {
         double bottom = vp.screenToWorldY(vp.viewY() + vp.viewHeight());
 
         double startX = Math.floor(left / step) * step;
-        for (double wx = startX; wx <= right; wx += step) {
-            int sx = (int) Math.round(vp.worldToScreenX(wx));
-            boolean isOrigin = Math.abs(wx) < 0.001;
-            boolean isMajor = Math.abs(Math.IEEEremainder(wx, majorStep)) < 0.001;
-            int color = isOrigin ? Theme.withAlpha(Theme.GRID_ORIGIN, 0x55)
-                    : (isMajor ? Theme.GRID_MAJOR : Theme.GRID_MINOR);
-            gfx.fill(sx, vp.viewY(), sx + 1, vp.viewY() + vp.viewHeight(), color);
-        }
-
         double startY = Math.floor(top / step) * step;
+        int dotSize = vp.zoom() >= 1.25 ? 2 : 1;
+
         for (double wy = startY; wy <= bottom; wy += step) {
             int sy = (int) Math.round(vp.worldToScreenY(wy));
-            boolean isOrigin = Math.abs(wy) < 0.001;
-            boolean isMajor = Math.abs(Math.IEEEremainder(wy, majorStep)) < 0.001;
-            int color = isOrigin ? Theme.withAlpha(Theme.GRID_ORIGIN, 0x55)
-                    : (isMajor ? Theme.GRID_MAJOR : Theme.GRID_MINOR);
-            gfx.fill(vp.viewX(), sy, vp.viewX() + vp.viewWidth(), sy + 1, color);
+            boolean originY = Math.abs(wy) < 0.001;
+            for (double wx = startX; wx <= right; wx += step) {
+                int sx = (int) Math.round(vp.worldToScreenX(wx));
+                boolean origin = originY && Math.abs(wx) < 0.001;
+                int color = origin ? Theme.CANVAS_ORIGIN_DOT : Theme.CANVAS_DOT;
+                int sz = origin ? Math.max(2, dotSize + 1) : dotSize;
+                gfx.fill(sx, sy, sx + sz, sy + sz, color);
+            }
         }
     }
 
@@ -467,24 +474,119 @@ public final class CanvasRenderer {
         return points.get(points.size() / 2);
     }
 
-    private static void drawWire(PoseStack pose, List<Vec2> points, int argb, float halfWidth) {
+    private static void drawUnconnectedPortStubs(PoseStack pose, RenderContext ctx) {
+        java.util.Set<String> connected = new java.util.HashSet<>();
+        for (PlanEdge e : ctx.graph().edges().values()) {
+            connected.add(e.fromNodeId() + ":" + e.fromPortId());
+            connected.add(e.toNodeId() + ":" + e.toPortId());
+        }
+        for (PlanNode node : ctx.graph().nodes().values()) {
+            if (!(node instanceof ProcessNode proc) || proc.isExternalIo() || ctx.graph().isHiddenByCollapsedGroup(node.id())) {
+                continue;
+            }
+            for (ResourcePort in : proc.inputs()) {
+                if (in.catalyst() || connected.contains(proc.id() + ":" + in.id())) {
+                    continue;
+                }
+                Vec2 p = CanvasGeometry.portWorldPos(proc, in);
+                int col = ItemFluidIconRenderer.resolveResourceColor(in.resource());
+                drawWire(pose, List.of(new Vec2(p.x() - 14.0, p.y()), p), Theme.withAlpha(col, 0xCC), 4.0f);
+            }
+            for (ResourcePort out : proc.outputs()) {
+                if (connected.contains(proc.id() + ":" + out.id())) {
+                    continue;
+                }
+                Vec2 p = CanvasGeometry.portWorldPos(proc, out);
+                int col = ItemFluidIconRenderer.resolveResourceColor(out.resource());
+                drawWire(pose, List.of(p, new Vec2(p.x() + 14.0, p.y())), Theme.withAlpha(col, 0xCC), 4.0f);
+            }
+        }
+    }
+
+    private static void drawWire(PoseStack pose, List<Vec2> points, int argb, float width) {
         if (points.size() < 2) {
             return;
         }
-
-        int a = (argb >>> 24) & 0xFF;
-        int r = (argb >>> 16) & 0xFF;
-        int g = (argb >>> 8) & 0xFF;
-        int b = argb & 0xFF;
-
         Matrix4f matrix = pose.last().pose();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
+        // Dark outer casing for crisp contrast over charcoal background
+        int casing = (Math.min(0xB8, (argb >>> 24) & 0xFF) << 24) | 0x00111827;
+        drawPolylineStrip(matrix, points, casing, width + 2.4f);
+        drawPolylineStrip(matrix, points, argb, width);
+
+        // Triangular arrowheads at regular intervals along segments
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        double arrowStep = 68.0;
+        int fillCol = Theme.mix(0xFFFFFFFF, argb, 0.25f);
+        int a = (fillCol >>> 24) & 0xFF;
+        int r = (fillCol >>> 16) & 0xFF;
+        int g = (fillCol >>> 8) & 0xFF;
+        int b = fillCol & 0xFF;
+        int ca = (casing >>> 24) & 0xFF;
+
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        boolean anyArrow = false;
+        for (int i = 0; i < points.size() - 1; i++) {
+            Vec2 segA = points.get(i);
+            Vec2 segB = points.get(i + 1);
+            double vx = segB.x() - segA.x();
+            double vy = segB.y() - segA.y();
+            double len = Math.hypot(vx, vy);
+            if (len < 12.0) {
+                continue;
+            }
+            double ux = vx / len;
+            double uy = vy / len;
+            double px = -uy;
+            double py = ux;
+
+            int count = Math.max(1, (int) Math.floor(len / arrowStep));
+            for (int k = 1; k <= count; k++) {
+                double t = k / (count + 1.0);
+                double mx = segA.x() + vx * t;
+                double my = segA.y() + vy * t;
+
+                // Dark border triangle
+                emitArrow(builder, matrix, mx, my, ux, uy, px, py, 6.2f, 5.2f, 0x11, 0x18, 0x27, ca);
+                // Bright inner triangle
+                emitArrow(builder, matrix, mx, my, ux, uy, px, py, 4.6f, 3.8f, r, g, b, a);
+                anyArrow = true;
+            }
+        }
+        if (anyArrow) {
+            BufferUploader.drawWithShader(builder.end());
+        } else {
+            builder.discard();
+        }
+        RenderSystem.disableBlend();
+    }
+
+    private static void emitArrow(
+            BufferBuilder builder, Matrix4f matrix,
+            double mx, double my, double ux, double uy, double px, double py,
+            float forward, float wing, int r, int g, int b, int a
+    ) {
+        float tipX = (float) (mx + ux * forward);
+        float tipY = (float) (my + uy * forward);
+        float leftX = (float) (mx - ux * (forward * 0.65f) + px * wing);
+        float leftY = (float) (my - uy * (forward * 0.65f) + py * wing);
+        float rightX = (float) (mx - ux * (forward * 0.65f) - px * wing);
+        float rightY = (float) (my - uy * (forward * 0.65f) - py * wing);
+        builder.vertex(matrix, tipX, tipY, 0f).color(r, g, b, a).endVertex();
+        builder.vertex(matrix, leftX, leftY, 0f).color(r, g, b, a).endVertex();
+        builder.vertex(matrix, rightX, rightY, 0f).color(r, g, b, a).endVertex();
+    }
+
+    private static void drawPolylineStrip(Matrix4f matrix, List<Vec2> points, int argb, float width) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
         builder.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-
         for (int i = 0; i < points.size(); i++) {
             Vec2 curr = points.get(i);
             Vec2 prev = i == 0 ? curr : points.get(i - 1);
@@ -495,43 +597,12 @@ public final class CanvasRenderer {
             if (len < 1e-6) {
                 len = 1.0;
             }
-            double nx = -ty / len * (halfWidth * 0.5);
-            double ny = tx / len * (halfWidth * 0.5);
-
-            builder.vertex(matrix, (float) (curr.x() + nx), (float) (curr.y() + ny), 0f)
-                    .color(r, g, b, a).endVertex();
-            builder.vertex(matrix, (float) (curr.x() - nx), (float) (curr.y() - ny), 0f)
-                    .color(r, g, b, a).endVertex();
+            double nx = -ty / len * (width * 0.5);
+            double ny = tx / len * (width * 0.5);
+            builder.vertex(matrix, (float) (curr.x() + nx), (float) (curr.y() + ny), 0f).color(r, g, b, a).endVertex();
+            builder.vertex(matrix, (float) (curr.x() - nx), (float) (curr.y() - ny), 0f).color(r, g, b, a).endVertex();
         }
         BufferUploader.drawWithShader(builder.end());
-
-        // Directional chevron at midpoint of middle segment
-        int midSeg = (points.size() - 1) / 2;
-        Vec2 segA = points.get(midSeg);
-        Vec2 segB = points.get(midSeg + 1);
-        Vec2 mid = new Vec2((segA.x() + segB.x()) * 0.5, (segA.y() + segB.y()) * 0.5);
-        double vx = segB.x() - segA.x();
-        double vy = segB.y() - segA.y();
-        double len = Math.hypot(vx, vy);
-        if (len > 1e-6) {
-            double ux = vx / len;
-            double uy = vy / len;
-            double px = -uy;
-            double py = ux;
-            float tipX = (float) (mid.x() + ux * 5.0);
-            float tipY = (float) (mid.y() + uy * 5.0);
-            float leftX = (float) (mid.x() - ux * 3.5 + px * 4.0);
-            float leftY = (float) (mid.y() - uy * 3.5 + py * 4.0);
-            float rightX = (float) (mid.x() - ux * 3.5 - px * 4.0);
-            float rightY = (float) (mid.y() - uy * 3.5 - py * 4.0);
-
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            builder.vertex(matrix, tipX, tipY, 0f).color(r, g, b, a).endVertex();
-            builder.vertex(matrix, leftX, leftY, 0f).color(r, g, b, a).endVertex();
-            builder.vertex(matrix, rightX, rightY, 0f).color(r, g, b, a).endVertex();
-            BufferUploader.drawWithShader(builder.end());
-        }
-        RenderSystem.disableBlend();
     }
 
     private static void drawOutline(GuiGraphics gfx, int x, int y, int w, int h, int color) {

@@ -12,7 +12,7 @@
   "planomega.toolbar.grid": "网格",
   "planomega.toolbar.snap": "吸附",
   "planomega.toolbar.fit": "适应",
-  "planomega.toolbar.layout": "自动布局",
+  "planomega.toolbar.layout": "自动排列",
   "planomega.toolbar.export": "导出",
   "planomega.toolbar.summary": "汇总",
   "planomega.toolbar.plans": "方案",
@@ -167,5 +167,16 @@
   "planomega.summary.final_outputs": "最终产物",
   "planomega.summary.byproducts": "副产物",
   "planomega.ctx.set_port_target": "设置目标速率 (/s)...",
-  "planomega.ctx.choose_machine": "选择机器..."
+  "planomega.ctx.choose_machine": "选择机器...",
+  "planomega.overview.title": "概览",
+  "planomega.overview.inputs": "输入",
+  "planomega.overview.outputs": "输出",
+  "planomega.overview.internal": "内部产物",
+  "planomega.overview.machines": "机器",
+  "planomega.toolbar.unit_s": "/秒",
+  "planomega.toolbar.unit_m": "/分",
+  "planomega.toolbar.unit_hr": "/时",
+  "planomega.toolbar.unit_eut": "EU/t",
+  "planomega.toolbar.unit_amps": "安培",
+  "planomega.machine_chooser.dropdown_header": "可执行此配方的机器"
 }

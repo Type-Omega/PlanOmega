@@ -43,22 +43,34 @@ public final class CanvasGeometry {
         if (node instanceof GroupNode g && g.collapsed()) {
             return GroupNode.COLLAPSED_WIDTH;
         }
+        if (node instanceof ProcessNode proc) {
+            return CardLayout.visualWidth(proc);
+        }
         return node.width();
     }
 
     public static double visualHeight(PlanNode node) {
+        return visualHeight(node, Set.of());
+    }
+
+    public static double visualHeight(PlanNode node, Set<String> collapsedDrawerIds) {
         if (node instanceof GroupNode g && g.collapsed()) {
             return GroupNode.COLLAPSED_HEIGHT;
         }
         if (node instanceof ProcessNode proc) {
-            return Math.max(proc.height(), ProcessNode.preferredHeight(proc.inputs().size(), proc.outputs().size()));
+            boolean collapsed = collapsedDrawerIds != null && collapsedDrawerIds.contains(proc.id());
+            return CardLayout.visualHeight(proc, collapsed);
         }
         return node.height();
     }
 
     public static boolean containsPoint(PlanNode node, double wx, double wy) {
+        return containsPoint(node, wx, wy, Set.of());
+    }
+
+    public static boolean containsPoint(PlanNode node, double wx, double wy, Set<String> collapsedDrawerIds) {
         double w = visualWidth(node);
-        double h = visualHeight(node);
+        double h = visualHeight(node, collapsedDrawerIds);
         return wx >= node.x() && wx <= node.x() + w && wy >= node.y() && wy <= node.y() + h;
     }
 
@@ -71,6 +83,11 @@ public final class CanvasGeometry {
     }
 
     public static Vec2 portWorldPos(ProcessNode node, ResourcePort port) {
+        if (node.isExternalIo()) {
+            double px = port.direction() == PortDirection.INPUT ? node.x() : node.x() + CardLayout.DRAWER_W;
+            double py = node.y() + CardLayout.DRAWER_HEAD_H + 28.0;
+            return new Vec2(px, py);
+        }
         List<ResourcePort> list = port.direction() == PortDirection.INPUT ? node.inputs() : node.outputs();
         int idx = -1;
         for (int i = 0; i < list.size(); i++) {
@@ -82,9 +99,8 @@ public final class CanvasGeometry {
         if (idx < 0) {
             idx = 0;
         }
-        double px = port.direction() == PortDirection.INPUT ? node.x() : node.x() + node.width();
-        double py = node.y() + ProcessNode.HEADER_HEIGHT + ProcessNode.META_HEIGHT
-                + (idx + 0.5) * ProcessNode.PORT_ROW_HEIGHT;
+        double px = port.direction() == PortDirection.INPUT ? node.x() : node.x() + CardLayout.W;
+        double py = node.y() + CardLayout.portAnchorY(idx);
         return new Vec2(px, py);
     }
 
@@ -120,6 +136,10 @@ public final class CanvasGeometry {
      * Finds the topmost visible node under (wx, wy), checking foreground cards before background groups.
      */
     public static @Nullable PlanNode findNodeAt(PlanGraph graph, double wx, double wy) {
+        return findNodeAt(graph, wx, wy, Set.of());
+    }
+
+    public static @Nullable PlanNode findNodeAt(PlanGraph graph, double wx, double wy, Set<String> collapsedDrawerIds) {
         List<PlanNode> ordered = new ArrayList<>(graph.nodes().values());
         // Foreground nodes first (reverse insertion order)
         for (int i = ordered.size() - 1; i >= 0; i--) {
@@ -127,14 +147,14 @@ public final class CanvasGeometry {
             if (node instanceof GroupNode) {
                 continue;
             }
-            if (!graph.isHiddenByCollapsedGroup(node.id()) && containsPoint(node, wx, wy)) {
+            if (!graph.isHiddenByCollapsedGroup(node.id()) && containsPoint(node, wx, wy, collapsedDrawerIds)) {
                 return node;
             }
         }
         // Then groups (reverse insertion order)
         for (int i = ordered.size() - 1; i >= 0; i--) {
             PlanNode node = ordered.get(i);
-            if (node instanceof GroupNode && !graph.isHiddenByCollapsedGroup(node.id()) && containsPoint(node, wx, wy)) {
+            if (node instanceof GroupNode && !graph.isHiddenByCollapsedGroup(node.id()) && containsPoint(node, wx, wy, collapsedDrawerIds)) {
                 return node;
             }
         }

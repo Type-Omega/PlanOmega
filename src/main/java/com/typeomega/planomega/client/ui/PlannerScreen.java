@@ -62,8 +62,13 @@ public final class PlannerScreen extends Screen {
     private static final DecimalFormat TOOLTIP_FMT = new DecimalFormat("#.##");
 
     private final CanvasViewport viewport = new CanvasViewport();
-    private final SummaryDrawer summaryDrawer = new SummaryDrawer();
+    private final OverviewRail overviewRail = new OverviewRail();
     private final List<ToolbarButton> toolbarButtons = new ArrayList<>();
+    private final Set<String> collapsedDrawerIds = new java.util.HashSet<>();
+    private final Map<String, DrawerCardRenderer.RateMode> drawerRateModes = new java.util.HashMap<>();
+    private RateFormatter.RateUnit rateUnit = RateFormatter.RateUnit.PER_SECOND;
+    private boolean showEut = true;
+    private @Nullable MachineDropdownPopup activeMachineDropdown;
     private final List<PlanTab> openTabs = new ArrayList<>();
     private final List<TabRect> tabRects = new ArrayList<>();
     private int activeTabIndex = 0;
@@ -205,6 +210,14 @@ public final class PlannerScreen extends Screen {
         );
 
         List<ButtonSpec> rightSpecs = List.of(
+                new ButtonSpec(Theme.ICON_GRID, rateUnitLangKey(), "", Theme.ACCENT_TEAL, true, () -> {
+                    rateUnit = rateUnit.next();
+                    rebuildToolbarButtons();
+                }),
+                new ButtonSpec(Theme.ICON_SANDBOX, showEut ? "planomega.toolbar.unit_eut" : "planomega.toolbar.unit_amps", "", Theme.ACCENT_AMBER, showEut, () -> {
+                    showEut = !showEut;
+                    rebuildToolbarButtons();
+                }),
                 new ButtonSpec(Theme.ICON_GROUP, "planomega.toolbar.templates", "", Theme.ACCENT_TEAL, false, this::openTemplatesModal),
                 new ButtonSpec(Theme.ICON_EXPORT, "planomega.toolbar.export", "E", Theme.ACCENT_AMBER, false, this::openExportModal),
                 new ButtonSpec(Theme.ICON_SUMMARY, "planomega.toolbar.summary", "Tab", Theme.ACCENT_TEAL, summaryOpen, () -> {
@@ -281,10 +294,18 @@ public final class PlannerScreen extends Screen {
         }
     }
 
+    private String rateUnitLangKey() {
+        return switch (rateUnit) {
+            case PER_SECOND -> "planomega.toolbar.unit_s";
+            case PER_MINUTE -> "planomega.toolbar.unit_m";
+            case PER_HOUR -> "planomega.toolbar.unit_hr";
+        };
+    }
+
     private void updateViewportBounds() {
         int topOffset = toolbarHeight + TAB_BAR_HEIGHT;
-        int canvasW = summaryOpen ? Math.max(200, this.width - SummaryDrawer.WIDTH) : this.width;
-        viewport.setBounds(0, topOffset, canvasW, Math.max(1, this.height - topOffset - STATUS_HEIGHT));
+        int railW = summaryOpen ? OverviewRail.WIDTH : OverviewRail.COLLAPSED_WIDTH;
+        viewport.setBounds(railW, topOffset, Math.max(200, this.width - railW), Math.max(1, this.height - topOffset - STATUS_HEIGHT));
     }
 
     @Override
@@ -297,14 +318,15 @@ public final class PlannerScreen extends Screen {
         MinimapBounds minimap = CanvasRenderer.computeMinimapBounds(graph, viewport);
         boolean overMinimap = minimap != null && minimap.contains(mouseX, mouseY);
         boolean overSearch = searchOpen && isMouseOverSearchOverlay(mouseX, mouseY);
-        boolean canHoverCanvas = activeModal == null && activeContextMenu == null && !overMinimap && !overSearch && viewport.isPointInside(mouseX, mouseY);
+        boolean canHoverCanvas = activeModal == null && activeContextMenu == null && activeMachineDropdown == null
+                && !overMinimap && !overSearch && viewport.isPointInside(mouseX, mouseY);
 
         ProcessNode hoveredAuditNode = canHoverCanvas
                 ? CanvasGeometry.findAuditBadgeNodeAt(graph, auditReport, this.font, mwx, mwy) : null;
         PortHit hoveredPort = (canHoverCanvas && hoveredAuditNode == null)
                 ? CanvasGeometry.findPortAt(graph, mwx, mwy) : null;
         PlanNode hoveredNode = (canHoverCanvas && hoveredAuditNode == null && hoveredPort == null)
-                ? CanvasGeometry.findNodeAt(graph, mwx, mwy) : null;
+                ? CanvasGeometry.findNodeAt(graph, mwx, mwy, collapsedDrawerIds) : null;
         PlanEdge hoveredEdge = (canHoverCanvas && hoveredAuditNode == null && hoveredPort == null && hoveredNode == null)
                 ? CanvasGeometry.findEdgeAt(graph, mwx, mwy, orthogonalRouting) : null;
 
@@ -327,16 +349,17 @@ public final class PlannerScreen extends Screen {
                 solveResult,
                 auditReport,
                 searchOpen ? searchMatchedNodeIds : Set.of(),
-                searchOpen ? activeSearchNodeId : null
+                searchOpen ? activeSearchNodeId : null,
+                rateUnit,
+                showEut,
+                collapsedDrawerIds,
+                drawerRateModes,
+                Set.of()
         ));
 
-        if (summaryOpen) {
-            int topOffset = toolbarHeight + TAB_BAR_HEIGHT;
-            summaryDrawer.render(gfx, this.font, graph, solveResult, auditReport,
-                    viewport.viewWidth(), topOffset,
-                    this.height - topOffset - STATUS_HEIGHT,
-                    mouseX, mouseY);
-        }
+        int topOffset = toolbarHeight + TAB_BAR_HEIGHT;
+        overviewRail.render(gfx, this.font, graph, solveResult, rateUnit, summaryOpen,
+                0, topOffset, this.height - topOffset - STATUS_HEIGHT, mouseX, mouseY);
 
         renderToolbar(gfx, mouseX, mouseY);
         renderTabBar(gfx, mouseX, mouseY);
@@ -345,6 +368,10 @@ public final class PlannerScreen extends Screen {
             renderSearchOverlay(gfx, mouseX, mouseY);
         }
         renderToast(gfx);
+
+        if (activeMachineDropdown != null) {
+            activeMachineDropdown.render(gfx, this.font, mouseX, mouseY);
+        }
 
         if (activeContextMenu != null) {
             activeContextMenu.render(gfx, this.font, mouseX, mouseY);
@@ -355,7 +382,7 @@ public final class PlannerScreen extends Screen {
             if (activeModal.isClosed()) {
                 activeModal = null;
             }
-        } else if (activeContextMenu == null && !draggingNodes && !panning && !drawingMarquee) {
+        } else if (activeContextMenu == null && activeMachineDropdown == null && !draggingNodes && !panning && !drawingMarquee) {
             renderHoverTooltips(gfx, mouseX, mouseY, hoveredAuditNode, hoveredPort, hoveredNode);
         }
     }
@@ -524,6 +551,17 @@ public final class PlannerScreen extends Screen {
             return handled;
         }
 
+        if (activeMachineDropdown != null) {
+            if (button == 0 && activeMachineDropdown.mouseClicked(mouseX, mouseY)) {
+                activeMachineDropdown = null;
+                return true;
+            }
+            activeMachineDropdown = null;
+            if (button == 0) {
+                return true;
+            }
+        }
+
         if (activeContextMenu != null) {
             if (button == 0 && activeContextMenu.mouseClicked(mouseX, mouseY)) {
                 activeContextMenu = null;
@@ -565,8 +603,17 @@ public final class PlannerScreen extends Screen {
         }
 
         int topOffset = toolbarHeight + TAB_BAR_HEIGHT;
-        if (summaryOpen && mouseX >= viewport.viewWidth() && mouseY >= topOffset && mouseY < this.height - STATUS_HEIGHT) {
-            summaryDrawer.mouseClicked(mouseX, mouseY, button, this::focusNode);
+        int railW = summaryOpen ? OverviewRail.WIDTH : OverviewRail.COLLAPSED_WIDTH;
+        if (mouseX < railW && mouseY >= topOffset && mouseY < this.height - STATUS_HEIGHT) {
+            if (overviewRail.isCollapseButtonHovered()) {
+                summaryOpen = !summaryOpen;
+                updateViewportBounds();
+                rebuildToolbarButtons();
+                return true;
+            }
+            if (summaryOpen) {
+                overviewRail.mouseClicked(mouseX, mouseY, this::focusNode);
+            }
             return true;
         }
 
@@ -615,13 +662,55 @@ public final class PlannerScreen extends Screen {
         }
 
         // 2. Node hit
-        PlanNode nodeHit = CanvasGeometry.findNodeAt(graph, wx, wy);
+        PlanNode nodeHit = CanvasGeometry.findNodeAt(graph, wx, wy, collapsedDrawerIds);
         if (nodeHit != null) {
             // Check Group collapse toggle in header left area
             if (nodeHit instanceof GroupNode group
                     && wy <= group.y() + GroupNode.HEADER_HEIGHT
                     && wx <= group.x() + 26.0) {
                 commitMutation(graph.toggleGroupCollapsed(group.id()));
+                return true;
+            }
+
+            if (nodeHit instanceof ProcessNode proc && CardInteractionHelper.handleClick(
+                    proc, wx, wy, (int) Math.round(mouseX), (int) Math.round(mouseY),
+                    hasShiftDown(), graph, solveResult, collapsedDrawerIds, drawerRateModes,
+                    new CardInteractionHelper.Callbacks() {
+                        @Override
+                        public void openContextMenu(int sx, int sy) {
+                            selectedNodeIds.clear();
+                            selectedNodeIds.add(proc.id());
+                            openContextMenuAt(sx, sy);
+                        }
+
+                        @Override
+                        public void openNodeEditor(ProcessNode n) {
+                            openEditorForNode(n);
+                        }
+
+                        @Override
+                        public void openMachineDropdown(RecipeNode rec, List<com.typeomega.planomega.recipe.MachineCatalog.MachineChoice> choices, int sx, int sy) {
+                            activeMachineDropdown = new MachineDropdownPopup(
+                                    rec.id(), rec.machineId(), rec.tier(), choices, sx, sy, width, height,
+                                    chosen -> commitMutation(graph.withNode(MachineChooserModal.applyMachineChoice(rec, chosen)))
+                            );
+                        }
+
+                        @Override
+                        public void commitGraph(PlanGraph updated) {
+                            commitMutation(updated);
+                        }
+
+                        @Override
+                        public void refreshAnalysis() {
+                            recomputeAnalysis();
+                        }
+
+                        @Override
+                        public void showToast(String message) {
+                            PlannerScreen.this.showToast(message);
+                        }
+                    })) {
                 return true;
             }
 
@@ -791,8 +880,12 @@ public final class PlannerScreen extends Screen {
         if (activeModal != null) {
             return activeModal.mouseScrolled(delta);
         }
-        if (summaryOpen && mouseX >= viewport.viewWidth() && mouseY >= toolbarHeight + TAB_BAR_HEIGHT && mouseY < this.height - STATUS_HEIGHT) {
-            if (summaryDrawer.mouseScrolled(delta)) {
+        if (activeMachineDropdown != null && activeMachineDropdown.contains(mouseX, mouseY)) {
+            return activeMachineDropdown.mouseScrolled(delta);
+        }
+        int railW = summaryOpen ? OverviewRail.WIDTH : OverviewRail.COLLAPSED_WIDTH;
+        if (summaryOpen && mouseX < railW && mouseY >= toolbarHeight + TAB_BAR_HEIGHT && mouseY < this.height - STATUS_HEIGHT) {
+            if (overviewRail.mouseScrolled(delta)) {
                 return true;
             }
         }

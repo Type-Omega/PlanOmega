@@ -97,10 +97,63 @@ public final class ItemFluidIconRenderer {
                 return;
             }
         }
-        int tierColor = VoltageTier.byIndex(tier).badgeColor();
-        gfx.fill(x, y, x + size, y + size, 0xFF0F172A);
+        int tierColor = Theme.gtTierBg(tier);
+        gfx.fill(x, y, x + size, y + size, 0xFF14161A);
         gfx.fill(x + 1, y + 1, x + size - 1, y + size - 1, Theme.withAlpha(tierColor, 0x55));
         gfx.fill(x + 3, y + 3, x + size - 3, y + size - 3, tierColor);
+    }
+
+    /**
+     * Renders a machine's 3D isometric block/controller model in the card's center well,
+     * with a soft drop shadow and a 3D isometric tier-cube fallback when unregistered.
+     *
+     * // EN: 3D isometric machine model renderer for the card center well.
+     * // PT: Renderizador 3D isométrico do modelo de máquina para o poço central do cartão.
+     * // ZH: 用于卡片中心槽的 3D 等距机器方块模型渲染器。
+     */
+    public static void renderIsometricMachine(
+            GuiGraphics gfx,
+            @Nullable String machineId,
+            int tier,
+            int x,
+            int y,
+            int size
+    ) {
+        // Soft drop shadow beneath the 3D machine
+        gfx.fill(x + 8, y + size - 10, x + size - 8, y + size - 2, 0x48000000);
+        gfx.fill(x + 14, y + size - 12, x + size - 14, y + size, 0x30000000);
+
+        if (machineId != null && !machineId.isBlank()) {
+            ItemStack stack = resolveItemStack(machineId);
+            if (!stack.isEmpty()) {
+                renderItemStack(gfx, stack, x, y, size);
+                return;
+            }
+        }
+        // Fallback: crisp isometric 3D machine casing in the GT tier color
+        int base = Theme.gtTierBg(tier);
+        int topCol = Theme.mix(0xFFFFFFFF, base, 0.25f);
+        int leftCol = Theme.mix(0xFF000000, base, 0.15f);
+        int rightCol = Theme.mix(0xFF000000, base, 0.42f);
+        int cx = x + size / 2;
+        int cy = y + size / 2;
+        int r = Math.max(12, size / 3);
+        // Top diamond
+        for (int dy = -r / 2; dy <= r / 2; dy++) {
+            int halfW = r - Math.abs(dy) * 2;
+            if (halfW > 0) {
+                gfx.fill(cx - halfW, cy - r / 2 + dy, cx + halfW, cy - r / 2 + dy + 1, topCol);
+            }
+        }
+        // Left & right faces
+        for (int row = 0; row < r; row++) {
+            int yTop = cy + row;
+            gfx.fill(cx - r, yTop - r / 2 + (row * r / (2 * r)), cx, yTop + 1, leftCol);
+            gfx.fill(cx, yTop - r / 2 + (row * r / (2 * r)), cx + r, yTop + 1, rightCol);
+        }
+        // Front vent / screen accent
+        gfx.fill(cx - r + 4, cy + 2, cx - 4, cy + r / 2 + 2, 0xFF1A1C20);
+        gfx.fill(cx - r + 5, cy + 3, cx - 5, cy + r / 2 + 1, Theme.ACCENT_TEAL);
     }
 
     /**

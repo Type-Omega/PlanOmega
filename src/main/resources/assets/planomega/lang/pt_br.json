@@ -167,5 +167,16 @@
   "planomega.summary.final_outputs": "Saídas Finais",
   "planomega.summary.byproducts": "Subprodutos",
   "planomega.ctx.set_port_target": "Definir Taxa Alvo (/s)...",
-  "planomega.ctx.choose_machine": "Escolher Máquina..."
+  "planomega.ctx.choose_machine": "Escolher Máquina...",
+  "planomega.overview.title": "VISÃO GERAL",
+  "planomega.overview.inputs": "ENTRADAS",
+  "planomega.overview.outputs": "SAÍDAS",
+  "planomega.overview.internal": "INTERNO",
+  "planomega.overview.machines": "MÁQUINAS",
+  "planomega.toolbar.unit_s": "/s",
+  "planomega.toolbar.unit_m": "/m",
+  "planomega.toolbar.unit_hr": "/hr",
+  "planomega.toolbar.unit_eut": "EU/t",
+  "planomega.toolbar.unit_amps": "Amps",
+  "planomega.machine_chooser.dropdown_header": "MÁQUINAS QUE EXECUTAM ESTA RECEITA"
 }

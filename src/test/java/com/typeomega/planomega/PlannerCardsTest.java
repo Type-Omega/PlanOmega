@@ -1,7 +1,10 @@
 package com.typeomega.planomega;
 
 import com.typeomega.planomega.client.ui.CanvasGeometry.Vec2;
+import com.typeomega.planomega.client.ui.CardLayout;
 import com.typeomega.planomega.client.ui.CardRenderer;
+import com.typeomega.planomega.client.ui.RateFormatter;
+import com.typeomega.planomega.model.VoltageTier;
 import com.typeomega.planomega.client.ui.OrthogonalWireRouter;
 import com.typeomega.planomega.client.ui.OrthogonalWireRouter.Rect;
 import com.typeomega.planomega.client.ui.OrthogonalWireRouter.Segment;
@@ -147,5 +150,23 @@ class PlannerCardsTest {
         assertNotEquals(CardRenderer.headerColorFor(ebf), CardRenderer.headerColorFor(chem));
         assertEquals("1.5M EU/t", CardRenderer.formatCompactEut(1_500_000.0));
         assertEquals("120 EU/t", CardRenderer.formatCompactEut(120.0));
+    }
+
+    @Test
+    void gtnhPlannerCardLayoutAndGtTierPalette() {
+        RecipeNode dt = new RecipeNode(
+                "dt", 0, 0, 0, 0, null,
+                "gtceu:distillation_tower/wood_tar", "gtceu:distillation_tower", "gtceu:distillation_tower", "Distillation Tower",
+                List.of(), List.of(), 240, 100, 3, 2, 0, false, false, 1,
+                null, null, null
+        );
+        CardLayout layout = CardLayout.compute(dt);
+        assertEquals(CardLayout.W, CardLayout.visualWidth(dt));
+        assertTrue(layout.height >= 170);
+        assertTrue(layout.powerRowY >= CardLayout.RAILS_Y);
+        assertEquals("HV", VoltageTier.byIndex(3).shortName());
+        assertEquals("UV", VoltageTier.byIndex(8).shortName());
+        assertEquals("×5.93", RateFormatter.formatCount(5.93));
+        assertEquals("500", RateFormatter.compact(500.0));
     }
 }
