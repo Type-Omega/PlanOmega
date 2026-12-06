@@ -1,46 +1,44 @@
 package com.typeomega.planomega.client.hologram;
 
-import com.typeomega.planomega.client.storage.PlanStorage;
-import com.typeomega.planomega.model.PlanGraph;
-import com.typeomega.planomega.solver.ProductionSolver;
-import com.typeomega.planomega.solver.SolveResult;
+import com.typeomega.planomega.data.flowchart.Graph;
+import com.typeomega.planomega.data.flowchart.Plan;
+import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * In-memory cache of the active {@link PlanGraph} and its latest {@link SolveResult}
+ * In-memory cache of the active {@link Graph} and its latest {@link BalanceResult}
  * so the in-world hologram does not re-read disk or re-solve every frame.
  */
 public final class ActivePlanSession {
 
-    private static @Nullable PlanGraph activeGraph;
-    private static @Nullable SolveResult activeSolveResult;
+    private static @Nullable Graph activeGraph;
+    private static @Nullable BalanceResult activeBalance;
 
-    private ActivePlanSession() {
-    }
+    private ActivePlanSession() {}
 
-    public static synchronized void update(PlanGraph graph, @Nullable SolveResult solveResult) {
+    public static synchronized void update(final Graph graph, @Nullable final BalanceResult balance) {
         activeGraph = graph;
-        activeSolveResult = solveResult;
+        activeBalance = balance;
     }
 
-    public static synchronized void updateFromGraph(PlanGraph graph) {
+    public static synchronized void updateFromGraph(final Graph graph) {
         activeGraph = graph;
-        activeSolveResult = null;
+        activeBalance = null;
     }
 
-    public static synchronized PlanGraph getGraph() {
+    public static synchronized Graph getGraph() {
         if (activeGraph == null) {
-            activeGraph = PlanStorage.loadAutosaveOrDefault();
-            activeSolveResult = null;
+            activeGraph = Plan.getActiveGraph();
+            activeBalance = null;
         }
         return activeGraph;
     }
 
-    public static synchronized SolveResult getSolveResult() {
-        PlanGraph graph = getGraph();
-        if (activeSolveResult == null) {
-            activeSolveResult = ProductionSolver.solve(graph);
+    public static synchronized BalanceResult getSolveResult() {
+        final Graph graph = getGraph();
+        if (activeBalance == null) {
+            activeBalance = graph.balance();
         }
-        return activeSolveResult;
+        return activeBalance;
     }
 }

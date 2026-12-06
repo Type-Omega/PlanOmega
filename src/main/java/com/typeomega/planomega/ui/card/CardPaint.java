@@ -1,0 +1,248 @@
+/*
+ * Ported from GTNH Planner: src/main/java/com/gtnhplanner/ui/card/CardPaint.java
+ * Copyright (c) GTNH Planner contributors — MIT License (see THIRD_PARTY_NOTICES.md)
+ */
+package com.typeomega.planomega.ui.card;
+
+import com.typeomega.planomega.data.flowchart.PinRule;
+import com.typeomega.planomega.ui.gt.CircuitIcons;
+import com.typeomega.planomega.ui.theme.Fmt;
+import com.typeomega.planomega.ui.theme.Hyb;
+import com.typeomega.planomega.ui.theme.Icons;
+import java.util.List;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Draws a recipe card in board space matching GTNH Planner's clean card look.
+ */
+public final class CardPaint {
+
+    public static final int SURFACE = Hyb.FRAME;
+    public static final int EDGE = Hyb.RING;
+    public static final int HAIR = Hyb.SHADOW;
+    public static final String SET_COUNT = "(set count)";
+
+    private CardPaint() {}
+
+    public static void draw(
+            final CardModel m,
+            final CardLayout l,
+            final Fmt.RateUnit unit,
+            final boolean selected,
+            final boolean hovered,
+            final boolean unset,
+            final int x,
+            final int y) {
+        Hyb.dropShadow(x, y, CardLayout.W, l.height);
+        Hyb.cardFrame(x, y, CardLayout.W, l.height);
+
+        if (selected) {
+            Hyb.ring(x, y, CardLayout.W, l.height, 2, Hyb.SELECTION);
+        } else if (m.hasStall()) {
+            Hyb.ring(x, y, CardLayout.W, l.height, 2, Hyb.RED_INK);
+        } else if (hovered) {
+            Hyb.ring(x, y, CardLayout.W, l.height, 1, Hyb.LIT);
+        }
+
+        drawHeader(m, x, y);
+        drawWell(m, l, unset, x, y);
+        drawRails(m, l, unit, x, y);
+        drawStrip(m, l, x, y);
+        drawFoot(m, l, x, y);
+    }
+
+    private static void drawHeader(final CardModel m, final int x, final int y) {
+        final int hx = x + CardLayout.PAD;
+        final int hy = y + CardLayout.HEAD_Y;
+        final int btn = 16;
+
+        // ☰ Actions, Pin, ⚙ Settings buttons
+        Hyb.bevel(hx, hy + 2, btn, btn, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
+        Hyb.text("\u2630", hx + 4, hy + 6, Hyb.INK);
+
+        final int pinX = hx + btn + 2;
+        Hyb.bevel(pinX, hy + 2, btn, btn, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
+        final int[] pinPos = Icons.centred(pinX, hy + 2, btn, btn);
+        Icons.pin(pinPos[0], pinPos[1], m.pinned ? Hyb.GOLD : Hyb.MUTED);
+
+        final int gearX = pinX + btn + 2;
+        Hyb.bevel(gearX, hy + 2, btn, btn, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
+        final int[] gearPos = Icons.centred(gearX, hy + 2, btn, btn);
+        Icons.gear(gearPos[0], gearPos[1], m.hasStall() ? Hyb.RED_INK : Hyb.MUTED);
+
+        // Tier & Amps chips on the right
+        int right = x + CardLayout.W - CardLayout.PAD;
+        if (m.gregtech) {
+            final Hyb.Tier t = Hyb.tier(m.tier);
+            final int tw = Hyb.width(t.name()) + 10;
+            final int tx = right - tw;
+            Hyb.bevel(tx, hy + 1, tw, CardLayout.HEAD - 2, t.bg(), Hyb.mix(0xFFFFFFFF, t.bg(), 0.4f), t.border(), t.border(), 1);
+            Hyb.text(t.name(), tx + 5, hy + 6, 1f, t.text(), false);
+            if (t.underline()) {
+                Hyb.rect(tx + 5, hy + 14, Hyb.width(t.name()), 1, t.text());
+            }
+            right = tx - 3;
+
+            final String ampStr = m.amps + "A";
+            final int aw = Hyb.width(ampStr) + 8;
+            final int ax = right - aw;
+            Hyb.bevel(ax, hy + 1, aw, CardLayout.HEAD - 2, t.bg(), Hyb.mix(0xFFFFFFFF, t.bg(), 0.4f), t.border(), t.border(), 1);
+            Hyb.text(ampStr, ax + 4, hy + 6, 1f, t.text(), false);
+            right = ax - 4;
+        }
+
+        // Machine name + dropdown chevron
+        final int nameX = gearX + btn + 6;
+        final int maxNameW = Math.max(20, right - nameX - 10);
+        final String title = Hyb.fit(m.machineName, maxNameW);
+        Hyb.text(title, nameX, hy + 6, Hyb.INK);
+        Hyb.text("\u25BE", nameX + Hyb.width(title) + 3, hy + 6, Hyb.MUTED);
+
+        // Header hairline
+        Hyb.rect(x + 4, y + CardLayout.HEADER, CardLayout.W - 8, 1, Hyb.SHADOW);
+    }
+
+    private static void drawWell(
+            final CardModel m, final CardLayout l, final boolean unset, final int x, final int y) {
+        final int wx = x + CardLayout.WELL_X;
+        final int wy = y + CardLayout.RAILS_Y;
+        final int ww = CardLayout.WELL_W;
+        final int wh = l.railsH;
+        Hyb.well(wx, wy, ww, wh, Hyb.PICTURE, Hyb.SHADOW, Hyb.HIGHLIGHT);
+
+        final int picX = wx + (ww - CardLayout.ITEM) / 2;
+        final int picY = wy + 12;
+        if (!m.machineStack.isEmpty()) {
+            Hyb.item(m.machineStack, picX, picY, CardLayout.ITEM, 0);
+        }
+
+        if (m.circuit >= 0) {
+            CircuitIcons.draw(m.circuit, wx + 4, wy + 4, CardLayout.CIRCUIT);
+        }
+
+        final PinRule rule = PinRule.of(m.node);
+        final String countStr = "\u00D7" + Fmt.machines(m.machines);
+        final int countColor = m.pinned ? Hyb.GOLD : Hyb.INK;
+        final int countY = wy + CardLayout.PICTURE + CardLayout.COUNT_GAP;
+        Hyb.textCentered(countStr, wx + ww / 2f, countY, countColor);
+
+        if (rule != PinRule.ANY) {
+            final String ruleStr = rule.label.toLowerCase() + " " + m.node.machineConfig.getMachineCount();
+            Hyb.textCentered(ruleStr, wx + ww / 2f, countY + 11, Hyb.GOLD);
+        } else if (unset) {
+            Hyb.textCentered(SET_COUNT, wx + ww / 2f, countY + 11, Hyb.MUTED);
+        }
+    }
+
+    private static void drawRails(final CardModel m, final CardLayout l, final Fmt.RateUnit unit, final int x, final int y) {
+        for (int i = 0; i < m.inputs.size(); i++) {
+            drawPortRow(m.inputs.get(i), unit, x + CardLayout.IN_RAIL_X, y + l.inputRowY(i), false);
+        }
+        if (l.powerRowY >= 0) {
+            drawPowerRow(m.euPerTick, x + CardLayout.IN_RAIL_X, y + l.powerRowY);
+        }
+        for (int i = 0; i < m.outputs.size(); i++) {
+            drawPortRow(m.outputs.get(i), unit, x + CardLayout.OUT_RAIL_X, y + l.outputRowY(i), true);
+        }
+    }
+
+    private static void drawPortRow(
+            final CardModel.PortView p, final Fmt.RateUnit unit, final int rx, final int ry, final boolean rightAlign) {
+        Hyb.tile(rx, ry + CardLayout.BOX_Y, CardLayout.RAIL_W, CardLayout.BOX_H);
+        if (!p.wired()) {
+            Hyb.dashed(rx, ry + CardLayout.BOX_Y, CardLayout.RAIL_W, CardLayout.BOX_H, Hyb.MUTED);
+        }
+
+        final int iconX = rightAlign ? rx + CardLayout.RAIL_W - CardLayout.ICON_X - CardLayout.ICON : rx + CardLayout.ICON_X;
+        final int iconY = ry + CardLayout.ICON_Y;
+        Hyb.icon(p.item(), p.fluid(), iconX, iconY, CardLayout.ICON, 0);
+
+        final int tx = rightAlign ? rx + 4 : rx + CardLayout.TEXT_X;
+        final String rateNum = Fmt.compact(p.perSecond() * unit.perSecond);
+        final String unitStr = (p.isFluid() ? " L" : "") + unit.suffix;
+        final String name = Hyb.fit(p.name() + (p.chance() < 0.999f ? " " + Math.round(p.chance() * 100) + "%" : ""), CardLayout.TEXT_W);
+
+        if (rightAlign) {
+            final int rightEdge = rx + CardLayout.RAIL_W - CardLayout.ICON - CardLayout.ICON_X - 4;
+            final int uw = Hyb.width(unitStr);
+            Hyb.textRight(unitStr, rightEdge, ry + 7, Hyb.MUTED);
+            Hyb.textRight(rateNum, rightEdge - uw - 2, ry + 6, Hyb.INK);
+            Hyb.textRight(name, rightEdge, ry + 21, Hyb.MUTED);
+        } else {
+            Hyb.text(rateNum, tx, ry + 6, Hyb.INK);
+            Hyb.text(unitStr, tx + Hyb.width(rateNum) + 2, ry + 7, Hyb.MUTED);
+            Hyb.text(name, tx, ry + 21, Hyb.MUTED);
+        }
+    }
+
+    private static void drawPowerRow(final long euPerTick, final int rx, final int ry) {
+        Hyb.tile(rx, ry + CardLayout.BOX_Y, CardLayout.RAIL_W, CardLayout.BOX_H);
+        final int iconX = rx + CardLayout.ICON_X;
+        final int iconY = ry + CardLayout.ICON_Y;
+        Hyb.well(iconX, iconY, CardLayout.ICON, CardLayout.ICON, Hyb.PICTURE, Hyb.SHADOW, Hyb.HIGHLIGHT);
+        Hyb.text("\u26A1", iconX + 12, iconY + 11, Hyb.ENERGY);
+
+        final int tx = rx + CardLayout.TEXT_X;
+        Hyb.text(Fmt.power(euPerTick) + " EU/t", tx, ry + 7, Hyb.ENERGY);
+        Hyb.text("Power", tx, ry + 21, Hyb.ENERGY_TAIL);
+    }
+
+    private static void drawStrip(final CardModel m, final CardLayout l, final int x, final int y) {
+        int cx = x + CardLayout.PAD;
+        final int cy = y + l.stripY + 2;
+        if (m.usesHeat) {
+            final boolean cold = m.coilHeat > 0 && m.coilHeat < m.recipeHeat;
+            final String label = (m.coilHeat > 0 ? m.coilHeat : m.recipeHeat) + "K";
+            final int w = Hyb.width(label) + 10;
+            Hyb.bevel(cx, cy, w, CardLayout.CHIP, cold ? 0xFF4A2020 : Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
+            Hyb.text(label, cx + 5, cy + 5, cold ? Hyb.RED_INK : Hyb.AMBER_INK);
+            cx += w + 4;
+        }
+        if (m.parallels > 1) {
+            final String label = m.parallels + "x Parallel";
+            final int w = Hyb.width(label) + 10;
+            Hyb.bevel(cx, cy, w, CardLayout.CHIP, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
+            Hyb.text(label, cx + 5, cy + 5, Hyb.SELECTION);
+        }
+    }
+
+    private static void drawFoot(final CardModel m, final CardLayout l, final int x, final int y) {
+        if (l.footY < 0) return;
+        final int fx = x + CardLayout.PAD;
+        final int fy = y + l.footY;
+        final int fw = CardLayout.W - CardLayout.PAD * 2;
+        Hyb.rect(fx, fy, fw, CardLayout.FOOT_H, Hyb.KEY_LO);
+        if (m.hasStall()) {
+            Hyb.text("STALLED: " + m.stall, fx + 4, fy + 4, Hyb.RED_INK);
+        } else if (m.pinned) {
+            Hyb.text("PINNED \u00D7" + m.node.machineConfig.getMachineCount(), fx + 4, fy + 4, Hyb.GOLD);
+        }
+    }
+
+    public static void drawHoverPopup(final CardModel m, final int px, final int py) {
+        final List<String> lines = new java.util.ArrayList<>();
+        lines.add(m.machineName);
+        if (m.gregtech) {
+            lines.add("Tier: " + m.tier + " (" + m.amps + "A)");
+        }
+        lines.add("Duration: " + m.durationTicks + " ticks (" + String.format("%.2fs", m.durationTicks / 20.0) + ")");
+        if (m.euPerTick > 0) {
+            lines.add("Power: " + Fmt.power(m.euPerTick) + " EU/t");
+        }
+        if (m.usesHeat) {
+            lines.add("Heat: " + m.recipeHeat + "K" + (m.coilHeat > 0 ? " (Coil: " + m.coilHeat + "K)" : ""));
+        }
+        if (m.parallels > 1) {
+            lines.add("Parallels: " + m.parallels + "x");
+        }
+        int maxW = 80;
+        for (final String s : lines) maxW = Math.max(maxW, Hyb.width(s));
+        final int boxW = maxW + 12;
+        final int boxH = lines.size() * 11 + 8;
+        Hyb.dropShadow(px, py, boxW, boxH);
+        Hyb.bevel(px, py, boxW, boxH, Hyb.MENU, Hyb.HIGHLIGHT, Hyb.SHADOW, Hyb.KEY_EDGE, 1);
+        for (int i = 0; i < lines.size(); i++) {
+            Hyb.text(lines.get(i), px + 6, py + 5 + i * 11, i == 0 ? Hyb.GOLD : Hyb.INK);
+        }
+    }
+}

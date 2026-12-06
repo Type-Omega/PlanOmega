@@ -1,13 +1,14 @@
 package com.typeomega.planomega.client.hologram;
 
-import com.typeomega.planomega.client.ui.ItemFluidIconRenderer;
+import com.typeomega.planomega.data.flowchart.Graph;
+import com.typeomega.planomega.data.flowchart.Node;
+import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
 import com.typeomega.planomega.hologram.HologramPin;
 import com.typeomega.planomega.hologram.PlanHologramMatcher;
 import com.typeomega.planomega.hologram.PlanHologramMatcher.PlannedNodeRates;
 import com.typeomega.planomega.integration.gtceu.GTCeuMachineInspector.MachineSnapshot;
-import com.typeomega.planomega.model.PlanGraph;
-import com.typeomega.planomega.model.ProcessNode;
-import com.typeomega.planomega.solver.SolveResult;
+import com.typeomega.planomega.ui.mui.GuiDraw;
+import com.typeomega.planomega.ui.theme.Hyb;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,8 +30,8 @@ public final class HologramPinPickerScreen extends Screen {
     private final String dimension;
     private final BlockPos machinePos;
     private final MachineSnapshot snapshot;
-    private final PlanGraph graph;
-    private final List<ProcessNode> candidates;
+    private final Graph graph;
+    private final List<Node> candidates;
     private final @Nullable HologramPin existingPin;
 
     private int scrollOffset = 0;
@@ -42,8 +43,8 @@ public final class HologramPinPickerScreen extends Screen {
             String dimension,
             BlockPos machinePos,
             MachineSnapshot snapshot,
-            PlanGraph graph,
-            List<ProcessNode> candidates,
+            Graph graph,
+            List<Node> candidates,
             @Nullable HologramPin existingPin
     ) {
         super(Component.translatable("planomega.hologram.picker.title"));
@@ -91,7 +92,7 @@ public final class HologramPinPickerScreen extends Screen {
         gfx.drawString(font, title, panelLeft + 12, panelTop + 10, 0xFFE6EDF3, false);
         Component machineLabel = Component.translatable(snapshot.displayNameKey());
         gfx.drawString(font, machineLabel, panelLeft + 12, panelTop + 24, 0xFF9FB0C4, false);
-        gfx.drawString(font, Component.translatable("planomega.hologram.picker.plan_label", graph.name()),
+        gfx.drawString(font, Component.translatable("planomega.hologram.picker.plan_label", graph.getName()),
                 panelLeft + 12, panelTop + 36, 0xFF7D8590, false);
 
         int listTop = panelTop + 54;
@@ -99,33 +100,37 @@ public final class HologramPinPickerScreen extends Screen {
             gfx.drawString(font, Component.translatable("planomega.hologram.picker.empty"),
                     panelLeft + 14, listTop + 8, 0xFFD29922, false);
         } else {
-            SolveResult solveResult = ActivePlanSession.getSolveResult();
+            BalanceResult solveResult = ActivePlanSession.getSolveResult();
             int maxRows = Math.min(VISIBLE_ROWS, candidates.size() - scrollOffset);
+            GuiDraw.begin(gfx);
             for (int i = 0; i < maxRows; i++) {
-                ProcessNode node = candidates.get(scrollOffset + i);
+                Node node = candidates.get(scrollOffset + i);
                 int rowY = listTop + i * ROW_HEIGHT;
                 int rowX = panelLeft + 10;
                 int rowW = PANEL_WIDTH - 20;
                 boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT - 2;
-                boolean pinned = existingPin != null && existingPin.nodeId().equals(node.id());
+                boolean pinned = existingPin != null && existingPin.nodeId().equals(node.id.toString());
 
                 int bg = pinned ? 0xFF1C3828 : (hovered ? 0xFF232B3A : 0xFF1A202C);
                 int border = pinned ? 0xFF3FB950 : (hovered ? 0xFF58A6FF : 0xFF2D3648);
                 gfx.fill(rowX, rowY, rowX + rowW, rowY + ROW_HEIGHT - 2, bg);
                 gfx.renderOutline(rowX, rowY, rowW, ROW_HEIGHT - 2, border);
 
-                if (!node.outputs().isEmpty()) {
-                    ItemFluidIconRenderer.render(gfx, node.outputs().get(0).resource(), rowX + 5, rowY + 5, 16);
-                } else if (!node.inputs().isEmpty()) {
-                    ItemFluidIconRenderer.render(gfx, node.inputs().get(0).resource(), rowX + 5, rowY + 5, 16);
+                if (!node.outputs.isEmpty()) {
+                    final var p = node.outputs.get(0);
+                    Hyb.icon(p.getDisplayStack(), p.getValue() instanceof net.minecraftforge.fluids.FluidStack fs ? fs : null, rowX + 5, rowY + 5, 16, 0);
+                } else if (!node.inputs.isEmpty()) {
+                    final var p = node.inputs.get(0);
+                    Hyb.icon(p.getDisplayStack(), p.getValue() instanceof net.minecraftforge.fluids.FluidStack fs ? fs : null, rowX + 5, rowY + 5, 16, 0);
                 }
 
-                PlannedNodeRates rates = PlanHologramMatcher.computePlannedRates(node, solveResult);
-                String titleText = font.plainSubstrByWidth(node.title(), rowW - 95);
+                PlannedNodeRates rates = PlanHologramMatcher.computePlannedRates(graph, solveResult, node);
+                String titleText = font.plainSubstrByWidth(node.machineName, rowW - 95);
                 gfx.drawString(font, titleText, rowX + 26, rowY + 4, 0xFFE6EDF3, false);
-                String meta = rates.machinesCeil() + "x • " + node.recipeTypeId();
+                String meta = (rates != null ? rates.machinesCeil() : 0) + "x \u2022 " + node.recipeTypeId;
                 gfx.drawString(font, font.plainSubstrByWidth(meta, rowW - 34), rowX + 26, rowY + 15, 0xFF8B949E, false);
             }
+            GuiDraw.end();
         }
 
         super.render(gfx, mouseX, mouseY, partialTick);
@@ -141,7 +146,7 @@ public final class HologramPinPickerScreen extends Screen {
             for (int i = 0; i < maxRows; i++) {
                 int rowY = listTop + i * ROW_HEIGHT;
                 if (mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT - 2) {
-                    ProcessNode selected = candidates.get(scrollOffset + i);
+                    Node selected = candidates.get(scrollOffset + i);
                     HologramClientManager.pinMachine(dimension, machinePos, graph, selected);
                     onClose();
                     return true;

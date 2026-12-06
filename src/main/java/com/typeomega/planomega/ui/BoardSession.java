@@ -1,0 +1,316 @@
+/*
+ * Ported from GTNH Planner: src/main/java/com/gtnhplanner/ui/BoardSession.java
+ * Copyright (c) GTNH Planner contributors — MIT License (see THIRD_PARTY_NOTICES.md)
+ */
+package com.typeomega.planomega.ui;
+
+import com.typeomega.planomega.api.PlanAPI;
+import com.typeomega.planomega.data.RecipeRef;
+import com.typeomega.planomega.data.Settings;
+import com.typeomega.planomega.data.flowchart.Drawer;
+import com.typeomega.planomega.data.flowchart.Edge;
+import com.typeomega.planomega.data.flowchart.Graph;
+import com.typeomega.planomega.data.flowchart.Node;
+import com.typeomega.planomega.data.flowchart.PinRule;
+import com.typeomega.planomega.data.flowchart.Plan;
+import com.typeomega.planomega.data.flowchart.UndoHistory;
+import com.typeomega.planomega.data.flowchart.balancer.BalanceMode;
+import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
+import com.typeomega.planomega.data.flowchart.balancer.Note;
+import com.typeomega.planomega.data.flowchart.balancer.SolveInput;
+import com.typeomega.planomega.data.flowchart.balancer.SolveService;
+import com.typeomega.planomega.data.flowchart.balancer.Unanchored;
+import com.typeomega.planomega.layout.arrange.Arrange;
+import com.typeomega.planomega.layout.arrange.ArrangeCard;
+import com.typeomega.planomega.layout.arrange.ArrangeWire;
+import com.typeomega.planomega.layout.arrange.Point;
+import com.typeomega.planomega.machines.web.Tiers;
+import com.typeomega.planomega.ui.card.CardLayout;
+import com.typeomega.planomega.ui.card.CardModel;
+import com.typeomega.planomega.ui.drawer.DrawerModel;
+import com.typeomega.planomega.ui.sound.Sfx;
+import com.typeomega.planomega.ui.theme.Fmt;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Manages the active {@link Graph}, background {@link SolveService}, cached {@link CardModel}s,
+ * {@link DrawerModel}s, undo/redo, and board edits.
+ */
+public final class BoardSession {
+
+    @Nullable
+    private static BoardSession current;
+
+    private Graph graph;
+    private long seenSolveVersion = Long.MIN_VALUE;
+    private long seenGraphVersion = Long.MIN_VALUE;
+    @Nullable
+    private BalanceResult result;
+    private Map<UUID, CardModel> models = Collections.emptyMap();
+    private Map<UUID, CardLayout> layouts = Collections.emptyMap();
+    private Map<UUID, DrawerModel> drawerModels = Collections.emptyMap();
+    private List<Note> notices = List.of();
+    private Set<UUID> unset = Set.of();
+    private Fmt.RateUnit rateUnit = Fmt.RateUnit.SECOND;
+    private boolean energyView = false;
+    private final SolveService solver = new SolveService();
+    @Nullable
+    private SolveService.Result lastResult;
+
+    public final Set<UUID> selected = new HashSet<>();
+
+    public BoardSession() {
+        this.graph = Plan.getActiveGraph();
+        current = this;
+        tick();
+    }
+
+    @Nullable
+    public static BoardSession current() {
+        return current;
+    }
+
+    public void close() {
+        solver.close();
+        PlanAPI.save();
+        if (current == this) current = null;
+    }
+
+    public Graph graph() {
+        return graph;
+    }
+
+    public Fmt.RateUnit rateUnit() {
+        return rateUnit;
+    }
+
+    public void cycleRateUnit() {
+        final Fmt.RateUnit[] vals = Fmt.RateUnit.values();
+        rateUnit = vals[(rateUnit.ordinal() + 1) % vals.length];
+        Sfx.CLICK.play();
+    }
+
+    public boolean energyView() {
+        return energyView;
+    }
+
+    public void toggleEnergyView() {
+        energyView = !energyView;
+        Sfx.CLICK.play();
+    }
+
+    @Nullable
+    public BalanceResult result() {
+        return result;
+    }
+
+    public List<Note> notices() {
+        return notices;
+    }
+
+    public boolean isUnset(final UUID id) {
+        return unset.contains(id);
+    }
+
+    @Nullable
+    public CardModel cardModel(final UUID id) {
+        return models.get(id);
+    }
+
+    @Nullable
+    public CardLayout cardLayout(final UUID id) {
+        return layouts.get(id);
+    }
+
+    @Nullable
+    public DrawerModel drawerModel(final UUID id) {
+        return drawerModels.get(id);
+    }
+
+    public void tick() {
+        if (graph.solveVersion() != seenSolveVersion) {
+            seenSolveVersion = graph.solveVersion();
+            solver.request(seenSolveVersion, () -> SolveInput.of(graph, BalanceMode.AUTO, null));
+        }
+        final SolveService.Result latest = solver.latest();
+        if (latest != null && latest != lastResult && latest.version() == graph.solveVersion()) {
+            lastResult = latest;
+            result = latest.balance();
+            notices = result != null ? result.notes() : List.of();
+            unset = Unanchored.of(graph);
+            rebuildModels();
+            seenGraphVersion = graph.version();
+        } else if (graph.version() != seenGraphVersion) {
+            rebuildModels();
+            seenGraphVersion = graph.version();
+        }
+    }
+
+    private void rebuildModels() {
+        final Map<UUID, CardModel> nextModels = new LinkedHashMap<>();
+        final Map<UUID, CardLayout> nextLayouts = new LinkedHashMap<>();
+        for (final Node n : graph.getNodes()) {
+            final CardModel cm = CardModel.build(n, graph, result);
+            nextModels.put(n.id, cm);
+            nextLayouts.put(n.id, new CardLayout(cm, graph));
+        }
+        final Map<UUID, DrawerModel> nextDrawers = new LinkedHashMap<>();
+        for (final Drawer d : graph.getDrawers()) {
+            nextDrawers.put(d.getId(), DrawerModel.of(d, result));
+        }
+        this.models = nextModels;
+        this.layouts = nextLayouts;
+        this.drawerModels = nextDrawers;
+    }
+
+    public void edit(final Runnable action) {
+        PlanAPI.recordEdit(graph, action);
+        graph.touch();
+        PlanAPI.save();
+        tick();
+    }
+
+    public void undo() {
+        final UndoHistory h = PlanAPI.undoHistory(graph);
+        if (!h.canUndo()) return;
+        final Plan plan = Plan.getInstance();
+        final int idx = plan.getGraphs().indexOf(graph);
+        graph = h.undo(graph);
+        if (idx >= 0) plan.getGraphs().set(idx, graph);
+        seenSolveVersion = Long.MIN_VALUE;
+        seenGraphVersion = Long.MIN_VALUE;
+        Sfx.CLICK.play();
+        tick();
+    }
+
+    public void redo() {
+        final UndoHistory h = PlanAPI.undoHistory(graph);
+        if (!h.canRedo()) return;
+        final Plan plan = Plan.getInstance();
+        final int idx = plan.getGraphs().indexOf(graph);
+        graph = h.redo(graph);
+        if (idx >= 0) plan.getGraphs().set(idx, graph);
+        seenSolveVersion = Long.MIN_VALUE;
+        seenGraphVersion = Long.MIN_VALUE;
+        Sfx.CLICK.play();
+        tick();
+    }
+
+    public void switchSlot(final int index) {
+        final Plan plan = Plan.getInstance();
+        if (index < 0 || index >= plan.getGraphs().size()) return;
+        plan.setActiveIndex(index);
+        this.graph = Plan.getActiveGraph();
+        this.selected.clear();
+        this.seenSolveVersion = Long.MIN_VALUE;
+        this.seenGraphVersion = Long.MIN_VALUE;
+        this.result = null;
+        Sfx.CLICK.play();
+        tick();
+    }
+
+    public void newPlan() {
+        final Plan plan = Plan.getInstance();
+        final Graph g = new Graph("Plan " + (plan.getGraphs().size() + 1));
+        plan.getGraphs().add(g);
+        switchSlot(plan.getGraphs().size() - 1);
+    }
+
+    public Node addRecipe(final RecipeRef ref, final int x, final int y) {
+        final Node node = new Node(ref, x, y);
+        edit(() -> graph.addNode(node));
+        return node;
+    }
+
+    public void stepTier(final UUID nodeId, final int dir) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        final CardModel cm = models.get(nodeId);
+        final String cur = cm != null ? cm.tier : n.machineConfig.getString(Settings.VOLTAGE.key());
+        final int idx = Math.max(0, Math.min(Tiers.NAMES.length - 1, Tiers.index(cur) + dir));
+        edit(() -> {
+            n.machineConfig.setString(Settings.VOLTAGE.key(), Tiers.NAMES[idx]);
+            graph.touch();
+        });
+    }
+
+    public void togglePin(final UUID nodeId) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        edit(() -> {
+            final PinRule cur = PinRule.of(n);
+            if (cur == PinRule.ANY) {
+                final CardModel cm = models.get(nodeId);
+                final double runs = cm != null && cm.machines > 0 ? Math.ceil(cm.machines) : 1;
+                PinRule.set(n, PinRule.EXACT, runs);
+            } else {
+                PinRule.set(n, PinRule.ANY);
+            }
+            graph.touch();
+        });
+    }
+
+    public void deleteSelected() {
+        if (selected.isEmpty()) return;
+        final Set<UUID> toDelete = new HashSet<>(selected);
+        edit(() -> {
+            for (final UUID id : toDelete) {
+                graph.removeNode(id);
+                graph.removeDrawerAndHeal(id);
+                graph.notes.remove(id);
+            }
+            selected.clear();
+        });
+    }
+
+    public void arrange() {
+        final List<ArrangeCard> cards = new ArrayList<>();
+        for (final Node n : graph.getNodes()) {
+            final CardLayout l = layouts.get(n.id);
+            cards.add(new ArrangeCard(n.id.toString(), n.x, n.y, CardLayout.W, l != null ? l.height : CardLayout.PICTURE_MIN, false));
+        }
+        for (final Drawer d : graph.getDrawers()) {
+            cards.add(new ArrangeCard(d.getId().toString(), d.getX(), d.getY(), 116, 56, true));
+        }
+        if (cards.isEmpty()) return;
+        final List<ArrangeWire> wires = new ArrayList<>();
+        for (final Edge e : graph.getEdges()) {
+            wires.add(new ArrangeWire(e.id.toString(), e.sourceNodeId.toString(), e.targetNodeId.toString(), null, null, 1.0, 2.0));
+        }
+        for (final Drawer d : graph.getDrawers()) {
+            for (final Drawer.Held h : d.held()) {
+                final String from = h.input() ? d.getId().toString() : h.link().nodeId().toString();
+                final String to = h.input() ? h.link().nodeId().toString() : d.getId().toString();
+                wires.add(new ArrangeWire(null, from, to, null, null, 1.0, 2.0));
+            }
+        }
+        final Arrange.Result arranged = Arrange.arrange(new Arrange.Input(cards, wires, new Point(-320, -180), "compact", null, null, null, null, () -> false));
+        if (arranged == null || arranged.positions().isEmpty()) return;
+        edit(() -> {
+            for (final var e : arranged.positions().entrySet()) {
+                final UUID id = UUID.fromString(e.getKey());
+                final Node n = graph.nodes.get(id);
+                if (n != null) {
+                    n.x = (int) Math.round(e.getValue().x());
+                    n.y = (int) Math.round(e.getValue().y());
+                }
+                final Drawer d = graph.drawers.get(id);
+                if (d != null) {
+                    d.setX((int) Math.round(e.getValue().x()));
+                    d.setY((int) Math.round(e.getValue().y()));
+                }
+            }
+            graph.touchLayout();
+        });
+        Sfx.ARRANGE.play();
+    }
+}

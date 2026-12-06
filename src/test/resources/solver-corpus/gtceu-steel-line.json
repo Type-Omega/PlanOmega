@@ -1,0 +1,118 @@
+{
+  "mode": "AUTO",
+  "machines": [
+    {
+      "id": "d0257815-5d1b-4bf1-845a-926b0593a233",
+      "name": "gtceu:electrolyzer/water_electrolysis",
+      "durationTicks": 1500.0,
+      "energyPerTick": 30.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 1000.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 0,
+          "name": "gtceu:water",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 2000.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 1,
+          "name": "gtceu:hydrogen",
+          "free": false
+        },
+        {
+          "amount": 1000.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 2,
+          "name": "gtceu:oxygen",
+          "free": false
+        }
+      ],
+      "countFixed": false,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    },
+    {
+      "id": "315b5d69-00b5-460d-be23-9af2687edd63",
+      "name": "gtceu:electric_blast_furnace/steel_from_iron",
+      "durationTicks": 500.0,
+      "energyPerTick": 120.0,
+      "throughputFactor": 1,
+      "inputs": [
+        {
+          "amount": 200.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 2,
+          "name": "gtceu:oxygen",
+          "free": false
+        },
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 3,
+          "name": "minecraft:iron_ingot",
+          "free": false
+        }
+      ],
+      "outputs": [
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 4,
+          "name": "gtceu:steel_ingot",
+          "free": false
+        },
+        {
+          "amount": 1.0,
+          "chance": 1.0,
+          "multiplier": 1.0,
+          "resource": 5,
+          "name": "gtceu:ash_dust",
+          "free": false
+        }
+      ],
+      "countFixed": true,
+      "machineCount": 1,
+      "targetOutputRates": {},
+      "targetInputRates": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "cab4217b-f215-4261-a8ba-54b63c0f0111",
+      "source": "d0257815-5d1b-4bf1-845a-926b0593a233",
+      "sourceOutput": 1,
+      "target": "315b5d69-00b5-460d-be23-9af2687edd63",
+      "targetInput": 0
+    }
+  ],
+  "pools": [],
+  "drawers": [
+    {
+      "id": "4c51c4d1-c89f-4129-90d0-5a4f00f703d6",
+      "label": "Steel Ingot",
+      "kind": "PRODUCT",
+      "rule": "ANY",
+      "rate": 0.0,
+      "links": [
+        {
+          "node": "315b5d69-00b5-460d-be23-9af2687edd63",
+          "port": 0
+        }
+      ]
+    }
+  ],
+  "extentPins": {},
+  "spares": {}
+}

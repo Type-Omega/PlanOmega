@@ -7,8 +7,8 @@ import com.typeomega.planomega.hologram.HologramPinStore;
 import com.typeomega.planomega.hologram.PlanHologramMatcher;
 import com.typeomega.planomega.integration.gtceu.GTCeuMachineInspector.MachineSnapshot;
 import com.typeomega.planomega.integration.gtceu.HologramMachineBridge;
-import com.typeomega.planomega.model.PlanGraph;
-import com.typeomega.planomega.model.ProcessNode;
+import com.typeomega.planomega.data.flowchart.Graph;
+import com.typeomega.planomega.data.flowchart.Node;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -95,7 +95,7 @@ public final class HologramClientManager {
         }
     }
 
-    public static void pinMachine(String dimension, BlockPos pos, PlanGraph graph, ProcessNode node) {
+    public static void pinMachine(String dimension, BlockPos pos, Graph graph, Node node) {
         HologramPinStore store = getOrLoadStore();
         if (store == null) {
             return;
@@ -105,10 +105,10 @@ public final class HologramClientManager {
                 pos.getX(),
                 pos.getY(),
                 pos.getZ(),
-                graph.id(),
-                node.id(),
-                node.title(),
-                node.recipeTypeId()
+                graph.slot().toString(),
+                node.id.toString(),
+                node.machineName,
+                node.recipeTypeId
         );
         store.pin(pin);
         saveQuietly(store);
@@ -141,8 +141,8 @@ public final class HologramClientManager {
         }
 
         MachineSnapshot snapshot = snapshotOpt.get();
-        PlanGraph graph = ActivePlanSession.getGraph();
-        List<ProcessNode> candidates = PlanHologramMatcher.findMatchingNodes(graph, snapshot.recipeTypeIds());
+        Graph graph = ActivePlanSession.getGraph();
+        List<Node> candidates = PlanHologramMatcher.findMatchingNodes(graph, snapshot.recipeTypeIds());
         String dimension = mc.level.dimension().location().toString();
         HologramPinStore store = getOrLoadStore();
         HologramPin existingPin = store != null

@@ -1,0 +1,181 @@
+{
+  "solution": {
+    "extentsPerSecond": {
+      "7cf17028-8641-48d3-b201-076d7d2dd96e": 0.33333333333333337,
+      "a0ebc155-50df-4190-8e02-4079cb4da8f7": 175.0,
+      "fd724e8d-2112-479b-97f2-9e9c7779bbd3": 0.5
+    },
+    "machineCounts": {
+      "7cf17028-8641-48d3-b201-076d7d2dd96e": 10.666666666666668,
+      "a0ebc155-50df-4190-8e02-4079cb4da8f7": 96.25,
+      "fd724e8d-2112-479b-97f2-9e9c7779bbd3": 1.0
+    },
+    "edgeFlowsPerSecond": {
+      "b9ae3ff5-ad4a-45b5-bb24-67fde137ddc0": 175.0,
+      "fce29afa-d0bf-4364-86b8-501cf668cd69": 500.0
+    },
+    "gatedSources": [],
+    "gatedSinks": [],
+    "terminalInputs": [
+      {
+        "port": {
+          "nodeId": "7cf17028-8641-48d3-b201-076d7d2dd96e",
+          "portIndex": 0.0,
+          "input": true
+        },
+        "ratePerSecond": 5.333333333333334
+      }
+    ],
+    "terminalOutputs": [
+      {
+        "port": {
+          "nodeId": "7cf17028-8641-48d3-b201-076d7d2dd96e",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 6.666666666666668
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 0.0,
+          "input": false
+        },
+        "ratePerSecond": 150.0
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 1.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 3.0,
+          "input": false
+        },
+        "ratePerSecond": 37.5
+      },
+      {
+        "port": {
+          "nodeId": "fd724e8d-2112-479b-97f2-9e9c7779bbd3",
+          "portIndex": 4.0,
+          "input": false
+        },
+        "ratePerSecond": 100.0
+      }
+    ],
+    "unneeded": [],
+    "openGates": 0.0,
+    "externalQuantity": 0.0,
+    "totalInternalFlow": 675.0,
+    "notes": [
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Phenol",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Phenol",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "DRAWER_UNMET",
+        "args": [
+          "Toluene",
+          {
+            "message": "RULE_AT_LEAST",
+            "args": []
+          },
+          50.0,
+          37.5
+        ]
+      },
+      {
+        "message": "DRAWER_LIMITED_BY",
+        "args": [
+          "Toluene",
+          {
+            "message": "LIMIT_PIN",
+            "args": [
+              "gtceu:distillation_tower/distill_wood_tar",
+              {
+                "message": "PIN_COUNT",
+                "args": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "key": {
+      "gateAnchors": []
+    },
+    "drawers": {
+      "rates": {
+        "4976b186-4070-41af-9288-5d8b983f18f5": 37.5,
+        "cae4b631-7e9f-4d48-8335-e48386c04b4d": 37.5
+      },
+      "unmet": [
+        "4976b186-4070-41af-9288-5d8b983f18f5",
+        "cae4b631-7e9f-4d48-8335-e48386c04b4d"
+      ],
+      "shortfalls": [
+        {
+          "drawer": "cae4b631-7e9f-4d48-8335-e48386c04b4d",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "fd724e8d-2112-479b-97f2-9e9c7779bbd3"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        },
+        {
+          "drawer": "4976b186-4070-41af-9288-5d8b983f18f5",
+          "rule": "AT_LEAST",
+          "target": 50.0,
+          "reachable": 37.5,
+          "limitingNodes": [
+            "fd724e8d-2112-479b-97f2-9e9c7779bbd3"
+          ],
+          "limitingDrawers": [],
+          "limitingGroups": 0.0
+        }
+      ],
+      "ports": {}
+    },
+    "spares": []
+  },
+  "alternatives": {
+    "chosen": {
+      "gateAnchors": []
+    },
+    "options": [],
+    "complete": true,
+    "notes": []
+  }
+}

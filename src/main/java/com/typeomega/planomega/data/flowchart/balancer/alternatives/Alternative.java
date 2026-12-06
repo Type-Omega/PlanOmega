@@ -1,0 +1,36 @@
+/*
+ * Ported from GTNH Planner: src/main/java/com/gtnhplanner/data/flowchart/balancer/alternatives/Alternative.java
+ * Copyright (c) GTNH Planner contributors — MIT License (see THIRD_PARTY_NOTICES.md)
+ */
+package com.typeomega.planomega.data.flowchart.balancer.alternatives;
+
+import java.util.List;
+
+import org.jetbrains.annotations.Nullable;
+
+import com.typeomega.planomega.data.flowchart.balancer.ChoiceKey;
+import com.typeomega.planomega.data.flowchart.balancer.External;
+import com.typeomega.planomega.data.flowchart.balancer.Note;
+import com.typeomega.planomega.data.flowchart.balancer.PortRef;
+
+/**
+ * One answer the user may pick. A chart with several open gates poses several independent
+ * questions and an option answers exactly one: {@code replaces} names the decision it belongs to,
+ * {@code opens} the gate it would use instead. Grouping by {@code replaces} is what keeps two
+ * questions with three and four answers from reading as one seven-row soup.
+ *
+ * @param key       the WHOLE support this option implies - what gets stored when it is picked.
+ * @param externals the flows at {@code opens} only, i.e. what actually differs.
+ * @param rank      why this is not the default answer to its question.
+ */
+public record Alternative(ChoiceKey key, PortRef replaces, PortRef opens, List<External> externals, Rank rank) {
+
+    /** True when this option keeps the answer that is already on screen for its decision. */
+    public boolean isCurrent() {
+        return rank == Rank.DEFAULT;
+    }
+
+    public @Nullable Note toNote() {
+        return rank.toNote();
+    }
+}

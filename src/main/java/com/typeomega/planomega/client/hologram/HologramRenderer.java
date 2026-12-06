@@ -17,11 +17,9 @@ import com.typeomega.planomega.hologram.PlanHologramMatcher.PlannedNodeRates;
 import com.typeomega.planomega.hologram.PlanHologramMatcher.PortRate;
 import com.typeomega.planomega.integration.gtceu.GTCeuMachineInspector.MachineSnapshot;
 import com.typeomega.planomega.integration.gtceu.HologramMachineBridge;
-import com.typeomega.planomega.model.PlanGraph;
-import com.typeomega.planomega.model.ProcessNode;
-import com.typeomega.planomega.model.ResourceKey;
-import com.typeomega.planomega.model.ResourceKind;
-import com.typeomega.planomega.solver.SolveResult;
+import com.typeomega.planomega.data.flowchart.Graph;
+import com.typeomega.planomega.data.flowchart.Node;
+import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -111,8 +109,8 @@ public final class HologramRenderer {
         double fadeStart = maxRange * HologramConfig.fadeStartFraction();
         float scale = (float) (BASE_PIXEL_SCALE * HologramConfig.labelScale());
 
-        PlanGraph graph = ActivePlanSession.getGraph();
-        SolveResult solveResult = ActivePlanSession.getSolveResult();
+        Graph graph = ActivePlanSession.getGraph();
+        BalanceResult solveResult = ActivePlanSession.getSolveResult();
 
         VISIBLE_LABELS.clear();
         VISIBLE_BY_POS.clear();
@@ -141,7 +139,7 @@ public final class HologramRenderer {
                 continue;
             }
 
-            ProcessNode node = graph.node(pin.nodeId()).orElse(null) instanceof ProcessNode pn ? pn : null;
+            Node node = PlanHologramMatcher.findNodeById(graph, pin.nodeId());
             if (node == null) {
                 continue;
             }
@@ -149,7 +147,7 @@ public final class HologramRenderer {
             MachineSnapshot snapshot = HologramMachineBridge.inspect(level, MUTABLE_POS).orElse(null);
             LiveMachineState live = snapshot != null ? snapshot.liveState() : null;
             LiveComparison comparison = HologramStatus.evaluate(node, live);
-            PlannedNodeRates planned = PlanHologramMatcher.computePlannedRates(node, solveResult);
+            PlannedNodeRates planned = PlanHologramMatcher.computePlannedRates(graph, solveResult, node);
 
             VisibleLabel label = new VisibleLabel(pin, node, planned, comparison, cx, cy, cz, alpha);
             VISIBLE_LABELS.add(label);
@@ -161,7 +159,7 @@ public final class HologramRenderer {
         }
 
         List<PinnedLink> links = HologramClientManager.linksVisible()
-                ? PlanHologramMatcher.findPinnedLinks(graph, dimPins, solveResult)
+                ? PlanHologramMatcher.resolvePinnedLinks(graph, solveResult, dimPins)
                 : List.of();
 
         PoseStack poseStack = event.getPoseStack();
@@ -264,7 +262,7 @@ public final class HologramRenderer {
             int statusColor = (textAlpha << 24) | (label.comparison.state().argbColor() & 0x00FFFFFF);
 
             // Header: machine count + recipe title
-            String header = label.planned.machinesCeil() + "x " + font.plainSubstrByWidth(label.node.title(), 118);
+            String header = label.planned.machinesCeil() + "x " + font.plainSubstrByWidth(label.node.machineName, 118);
             font.drawInBatch(header, -68.0f, -21.0f, titleColor, false, mat, bufferSource,
                     Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
 
@@ -300,9 +298,9 @@ public final class HologramRenderer {
             if (rendered >= MAX_RENDERED_PORTS) {
                 break;
             }
-            if (out.resource().kind() == ResourceKind.ITEM) {
-                ItemStack stack = resolveItemStack(out.resource());
-                if (!stack.isEmpty()) {
+            if (out.resourceKey().startsWith("item:")) {
+                ItemStack stack = com.typeomega.planomega.ui.Resources.item(out.resourceKey());
+                if (stack != null && !stack.isEmpty()) {
                     poseStack.pushPose();
                     poseStack.translate(iconX, 17.0f, -0.01f);
                     poseStack.scale(10.0f, -10.0f, 10.0f);
@@ -342,8 +340,8 @@ public final class HologramRenderer {
     }
 
     private static String formatPortRate(PortRate port) {
-        String unit = port.resource().kind() == ResourceKind.FLUID ? "mB/s" : "/s";
-        return RATE_FMT.format(port.ratePerSecond()) + unit + " " + port.resource().shortName();
+        String unit = port.resourceKey().startsWith("fluid:") ? "mB/s" : "/s";
+        return RATE_FMT.format(port.ratePerSecond()) + unit + " " + port.displayName();
     }
 
     private static void emitDashedFlowLink(
@@ -430,23 +428,16 @@ public final class HologramRenderer {
         return (float) (1.0 - (distance - fadeStart) / Math.max(0.01, maxRange - fadeStart));
     }
 
-    private static ItemStack resolveItemStack(ResourceKey key) {
-        return ITEM_ICON_CACHE.computeIfAbsent(key.id(), id -> {
-            ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null) {
-                return ItemStack.EMPTY;
-            }
-            Item item = ForgeRegistries.ITEMS.getValue(rl);
-            if (item == null || item == Items.AIR) {
-                return ItemStack.EMPTY;
-            }
-            return new ItemStack(item);
+    private static ItemStack resolveItemStack(String key) {
+        return ITEM_ICON_CACHE.computeIfAbsent(key, id -> {
+            final ItemStack found = com.typeomega.planomega.ui.Resources.item(id);
+            return found != null ? found : ItemStack.EMPTY;
         });
     }
 
     private record VisibleLabel(
             HologramPin pin,
-            ProcessNode node,
+            Node node,
             PlannedNodeRates planned,
             LiveComparison comparison,
             double wx,
