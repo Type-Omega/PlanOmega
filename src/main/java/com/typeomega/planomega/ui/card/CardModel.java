@@ -94,6 +94,7 @@ public final class CardModel {
     public final List<PortView> outputs;
     public final int durationTicks;
     public final long euPerTick;
+    public final long genEuPerTick;
     public final double machines;
     public final boolean pinned;
     public final int circuit;
@@ -118,6 +119,7 @@ public final class CardModel {
             final List<PortView> outputs,
             final int durationTicks,
             final long euPerTick,
+            final long genEuPerTick,
             final double machines,
             final boolean pinned,
             final int circuit,
@@ -138,6 +140,7 @@ public final class CardModel {
         this.outputs = outputs;
         this.durationTicks = durationTicks;
         this.euPerTick = euPerTick;
+        this.genEuPerTick = genEuPerTick;
         this.machines = machines;
         this.pinned = pinned;
         this.circuit = circuit;
@@ -153,9 +156,14 @@ public final class CardModel {
     public static CardModel build(final Node node, final Graph graph, @Nullable final BalanceResult result) {
         final EffectResult eff = node.machineConfig.computeEffect(node.properties);
         final Balancer.NodeBalance nb = result != null ? result.nodeBalances().get(node.id) : null;
-        final double ops = nb != null ? nb.operations() : (node.isMachineCountFixed() ? node.machineConfig.getMachineCount() : 0);
-        final double dur = Math.max(1.0, eff.duration());
-        final double craftsPerSec = ops * 20.0 / dur;
+        final double ops = CardRateMath.effectiveMachines(
+                node.isPower(),
+                eff.stall(),
+                nb != null ? nb.operations() : null,
+                node.isMachineCountFixed(),
+                node.machineConfig.getMachineCount());
+        final double craftsPerSec = CardRateMath.craftsPerSecond(
+                ops, eff.duration(), eff.throughputFactor(), node.isPower());
 
         final boolean gt = GT_PROFILE.equals(node.machineConfig.profileId);
         final long baseEut = Math.max(0L, (long) node.properties.getOrDefault(GTKeys.EU_PER_TICK, 0L));
@@ -191,6 +199,9 @@ public final class CardModel {
             powerView = new PowerView(src, pm, stats);
         }
 
+        final long baseGenEut = Math.max(0L, (long) node.properties.getOrDefault(GTKeys.GEN_EU_PER_TICK, 0L));
+        final long genEuPerTick = baseGenEut > 0 ? baseGenEut * Math.max(1, eff.throughputFactor()) : 0L;
+
         final ItemStack machineStack = resolveMachineIcon(node, tier);
         return new CardModel(
                 node,
@@ -207,6 +218,7 @@ public final class CardModel {
                 List.copyOf(outs),
                 eff.durationTicks(),
                 eff.energyPerT(),
+                genEuPerTick,
                 ops,
                 PinRule.of(node) != PinRule.ANY,
                 circuit,

@@ -4,6 +4,7 @@
  */
 package com.typeomega.planomega.ui;
 
+import com.typeomega.planomega.ui.mui.GuiDraw;
 import com.typeomega.planomega.ui.theme.Fmt;
 import com.typeomega.planomega.ui.theme.Hyb;
 import com.typeomega.planomega.ui.theme.ScrollBar;
@@ -26,39 +27,54 @@ public final class OverviewRail {
         final RailTotals totals = RailTotals.compute(session.graph(), session.result(), session);
         final Fmt.RateUnit unit = session.rateUnit();
 
+        scroll = Math.max(0, Math.min(Math.max(0, contentH - height), scroll));
         int y = top + 6 - scroll;
         final int startY = y;
 
-        Hyb.text(Lang.tr("planomega.rail.overview"), 8, y, Hyb.INK);
-        y += 14;
+        GuiDraw.enableScissor(0, top, WIDTH, Math.max(1, height));
+        try {
+            Hyb.text(Lang.tr("planomega.rail.overview"), 8, y, Hyb.INK);
+            y += 14;
 
-        y = drawSection(Lang.tr("planomega.rail.inputs"), totals.inputs, unit, Hyb.SOURCE_INK, y);
-        y = drawSection(Lang.tr("planomega.rail.outputs"), totals.outputs, unit, Hyb.PRODUCT_INK, y);
-        y = drawSection(Lang.tr("planomega.rail.internal"), totals.internal, unit, Hyb.MUTED, y);
+            y = drawSection(Lang.tr("planomega.rail.inputs"), totals.inputs, unit, Hyb.SOURCE_INK, y);
+            y = drawSection(Lang.tr("planomega.rail.outputs"), totals.outputs, unit, Hyb.PRODUCT_INK, y);
+            y = drawSection(Lang.tr("planomega.rail.internal"), totals.internal, unit, Hyb.MUTED, y);
 
-        // MACHINES section with EU/t summary
-        Hyb.text(Lang.tr("planomega.rail.machines"), 8, y, Hyb.INK);
-        if (totals.totalEuIn > 0 || totals.totalEuOut > 0) {
-            final double netEu = totals.totalEuOut - totals.totalEuIn;
-            final String euStr = (netEu < 0 ? "-" : "+") + Fmt.power(Math.abs(netEu)) + " EU/t";
-            Hyb.textRight(euStr, WIDTH - 8, y, Hyb.ENERGY);
-        }
-        y += 12;
-
-        for (final RailTotals.MachineLine ml : totals.machines) {
-            final int tx = 8;
-            if (!ml.model().machineStack.isEmpty()) {
-                Hyb.item(ml.model().machineStack, tx, y, 12, 0);
+            // MACHINES section with EU/t summary
+            Hyb.text(Lang.tr("planomega.rail.machines"), 8, y, Hyb.INK);
+            if (totals.totalEuIn > 0 || totals.totalEuOut > 0) {
+                final double netEu = totals.totalEuOut - totals.totalEuIn;
+                final String euStr = (netEu < 0 ? "-" : "+") + Fmt.power(Math.abs(netEu)) + " EU/t";
+                Hyb.textRight(euStr, WIDTH - 8, y, Hyb.ENERGY);
             }
-            final String name = Hyb.fit(ml.model().machineName, WIDTH - 78);
-            Hyb.text(name, tx + 15, y + 2, Hyb.INK);
-            final String count = "\u00D7" + Fmt.machines(ml.model().machines);
-            Hyb.textRight(count, WIDTH - 8, y + 2, ml.model().pinned ? Hyb.GOLD : Hyb.MUTED);
-            y += 16;
-        }
+            y += 12;
 
-        contentH = y - startY + 12;
-        ScrollBar.draw(WIDTH - 5, top + 4, height - 8, scroll, contentH, height);
+            for (final RailTotals.MachineLine ml : totals.machines) {
+                final int tx = 8;
+                if (!ml.model().machineStack.isEmpty()) {
+                    Hyb.item(ml.model().machineStack, tx, y, 12, 0);
+                }
+                final String name = Hyb.fit(ml.model().machineName, WIDTH - 78);
+                Hyb.text(name, tx + 15, y + 2, Hyb.INK);
+                if (session.energyView()) {
+                    final double outEu = ml.model().genEuPerTick * ml.model().machines
+                            + (ml.model().power != null ? ml.model().power.madePerMachine() * ml.model().machines : 0.0);
+                    final double net = outEu - ml.model().euPerTick * ml.model().machines;
+                    final String euText = (net < 0 ? "-" : "+") + Fmt.power(Math.abs(net));
+                    Hyb.textRight(euText, WIDTH - 8, y + 2, Hyb.ENERGY);
+                } else {
+                    final String count = "\u00D7" + Fmt.machines(ml.model().machines);
+                    Hyb.textRight(count, WIDTH - 8, y + 2, ml.model().pinned ? Hyb.GOLD : Hyb.MUTED);
+                }
+                y += 16;
+            }
+
+            contentH = y - startY + 12;
+            scroll = Math.max(0, Math.min(Math.max(0, contentH - height), scroll));
+            ScrollBar.draw(WIDTH - 5, top + 4, height - 8, scroll, contentH, height);
+        } finally {
+            GuiDraw.disableScissor();
+        }
     }
 
     private static int drawSection(

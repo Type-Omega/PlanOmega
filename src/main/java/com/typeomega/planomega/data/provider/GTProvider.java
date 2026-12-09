@@ -82,7 +82,10 @@ public final class GTProvider implements PropertyProvider {
         final long genEut = extractEUt(recipe.getTickOutputContents(EURecipeCapability.CAP));
         final long fallbackIn = eut > 0 ? eut : extractEUt(recipe.getInputContents(EURecipeCapability.CAP));
         final long fallbackOut = genEut > 0 ? genEut : extractEUt(recipe.getOutputContents(EURecipeCapability.CAP));
-        props.put(GTKeys.EU_PER_TICK, fallbackIn > 0 ? fallbackIn : fallbackOut);
+        props.put(GTKeys.EU_PER_TICK, fallbackIn);
+        if (fallbackOut > 0) {
+            props.put(GTKeys.GEN_EU_PER_TICK, fallbackOut);
+        }
 
         if (recipe.data != null && recipe.data.contains("ebf_temp")) {
             props.put(GTKeys.COIL_HEAT, recipe.data.getInt("ebf_temp"));

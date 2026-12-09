@@ -11,6 +11,7 @@ import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
 import com.typeomega.planomega.data.flowchart.balancer.External;
 import com.typeomega.planomega.data.flowchart.balancer.PortRef;
 import com.typeomega.planomega.ui.card.CardModel;
+import com.typeomega.planomega.ui.card.CardRateMath;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,12 +71,9 @@ public final class RailTotals {
             final CardModel cm = session.cardModel(n.id);
             if (cm == null) continue;
             totals.machines.add(new MachineLine(n, cm));
-            if (cm.euPerTick > 0 && cm.machines > 0) {
-                totals.totalEuIn += cm.euPerTick * cm.machines;
-            }
-            if (cm.power != null && cm.machines > 0) {
-                totals.totalEuOut += cm.power.madePerMachine() * cm.machines;
-            }
+            totals.totalEuIn += CardRateMath.euIn(cm.euPerTick, cm.machines);
+            totals.totalEuOut += CardRateMath.euOut(
+                    cm.genEuPerTick, cm.power != null ? cm.power.madePerMachine() : 0.0, cm.machines);
             for (final var p : cm.inputs) {
                 if (p.wired() && !p.isPower()) {
                     merge(intMap, p.key(), p.name(), p.item(), p.fluid(), p.wiredPerSecond());
