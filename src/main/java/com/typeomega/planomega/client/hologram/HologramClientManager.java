@@ -184,5 +184,6 @@ public final class HologramClientManager {
         synchronized (HologramClientManager.class) {
             activeStore = null;
         }
+        ActivePlanSession.clear();
     }
 }

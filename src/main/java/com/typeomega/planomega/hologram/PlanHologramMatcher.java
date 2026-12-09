@@ -1,5 +1,6 @@
 package com.typeomega.planomega.hologram;
 
+import com.typeomega.planomega.data.Settings;
 import com.typeomega.planomega.data.flowchart.Edge;
 import com.typeomega.planomega.data.flowchart.Graph;
 import com.typeomega.planomega.data.flowchart.Node;
@@ -37,6 +38,31 @@ public final class PlanHologramMatcher {
             String resourceKey,
             double ratePerSecond) {}
 
+    public record ResolvedPin(Graph graph, Node node) {}
+
+    @Nullable
+    public static ResolvedPin resolvePin(
+            final List<Graph> graphs, @Nullable final Graph fallbackGraph, final HologramPin pin) {
+        if (pin == null) return null;
+        if (pin.planId() != null && !pin.planId().isBlank()) {
+            for (final Graph g : graphs) {
+                if (pin.planId().equals(g.slot().toString())) {
+                    final Node n = findNodeById(g, pin.nodeId());
+                    if (n != null) return new ResolvedPin(g, n);
+                }
+            }
+        }
+        if (fallbackGraph != null) {
+            final Node n = findNodeById(fallbackGraph, pin.nodeId());
+            if (n != null) return new ResolvedPin(fallbackGraph, n);
+        }
+        for (final Graph g : graphs) {
+            final Node n = findNodeById(g, pin.nodeId());
+            if (n != null) return new ResolvedPin(g, n);
+        }
+        return null;
+    }
+
     public static List<Node> findMatchingNodes(@Nullable final Graph graph, final Set<String> machineRecipeTypeIds) {
         if (graph == null || graph.nodes.isEmpty()) return List.of();
         final List<Node> all = new ArrayList<>();
@@ -67,7 +93,10 @@ public final class PlanHologramMatcher {
         final Balancer.NodeBalance nb = balance.nodeBalances().get(node.id);
         final double machinesExact = nb != null ? nb.operations() : 0.0;
         final double dur = nb != null ? Math.max(1.0, nb.durationPerOp()) : Math.max(1.0, node.getRecipeDuration());
-        final double craftsPerSec = machinesExact * 20.0 / dur;
+        final int throughputFactor = node.isPower()
+                ? 1
+                : Math.max(1, node.machineConfig.getInt(Settings.PARALLELS.key()));
+        final double craftsPerSec = machinesExact * 20.0 / dur * throughputFactor;
         final List<PortRate> ins = new ArrayList<>();
         for (final Port<?> p : node.inputs) {
             ins.add(new PortRate(p.key(), p.getDisplayName(), craftsPerSec * p.amount() * p.getChance()));

@@ -13,32 +13,50 @@ public final class ActivePlanSession {
 
     private static @Nullable Graph activeGraph;
     private static @Nullable BalanceResult activeBalance;
+    private static long cachedSolveVersion = Long.MIN_VALUE;
 
     private ActivePlanSession() {}
 
     public static synchronized void update(final Graph graph, @Nullable final BalanceResult balance) {
         activeGraph = graph;
         activeBalance = balance;
+        cachedSolveVersion = balance != null ? graph.solveVersion() : Long.MIN_VALUE;
     }
 
     public static synchronized void updateFromGraph(final Graph graph) {
         activeGraph = graph;
         activeBalance = null;
+        cachedSolveVersion = Long.MIN_VALUE;
     }
 
     public static synchronized Graph getGraph() {
-        if (activeGraph == null) {
+        if (Plan.loaded() != null) {
+            final Graph currentActive = Plan.getActiveGraph();
+            if (activeGraph != currentActive) {
+                activeGraph = currentActive;
+                activeBalance = null;
+                cachedSolveVersion = Long.MIN_VALUE;
+            }
+        } else if (activeGraph == null) {
             activeGraph = Plan.getActiveGraph();
             activeBalance = null;
+            cachedSolveVersion = Long.MIN_VALUE;
         }
         return activeGraph;
     }
 
     public static synchronized BalanceResult getSolveResult() {
         final Graph graph = getGraph();
-        if (activeBalance == null) {
+        if (activeBalance == null || cachedSolveVersion != graph.solveVersion()) {
             activeBalance = graph.balance();
+            cachedSolveVersion = graph.solveVersion();
         }
         return activeBalance;
+    }
+
+    public static synchronized void clear() {
+        activeGraph = null;
+        activeBalance = null;
+        cachedSolveVersion = Long.MIN_VALUE;
     }
 }

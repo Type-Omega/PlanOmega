@@ -19,6 +19,7 @@ import com.typeomega.planomega.integration.gtceu.GTCeuMachineInspector.MachineSn
 import com.typeomega.planomega.integration.gtceu.HologramMachineBridge;
 import com.typeomega.planomega.data.flowchart.Graph;
 import com.typeomega.planomega.data.flowchart.Node;
+import com.typeomega.planomega.data.flowchart.Plan;
 import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -111,6 +112,9 @@ public final class HologramRenderer {
 
         Graph graph = ActivePlanSession.getGraph();
         BalanceResult solveResult = ActivePlanSession.getSolveResult();
+        List<Graph> allGraphs = Plan.getInstance().getGraphs();
+        Map<java.util.UUID, BalanceResult> frameBalances = new HashMap<>();
+        frameBalances.put(graph.slot(), solveResult);
 
         VISIBLE_LABELS.clear();
         VISIBLE_BY_POS.clear();
@@ -139,15 +143,21 @@ public final class HologramRenderer {
                 continue;
             }
 
-            Node node = PlanHologramMatcher.findNodeById(graph, pin.nodeId());
-            if (node == null) {
+            PlanHologramMatcher.ResolvedPin resolved = PlanHologramMatcher.resolvePin(allGraphs, graph, pin);
+            if (resolved == null) {
                 continue;
             }
+            Graph pinGraph = resolved.graph();
+            Node node = resolved.node();
+            BalanceResult pinBalance = frameBalances.computeIfAbsent(pinGraph.slot(), k -> pinGraph.balance());
 
             MachineSnapshot snapshot = HologramMachineBridge.inspect(level, MUTABLE_POS).orElse(null);
             LiveMachineState live = snapshot != null ? snapshot.liveState() : null;
             LiveComparison comparison = HologramStatus.evaluate(node, live);
-            PlannedNodeRates planned = PlanHologramMatcher.computePlannedRates(graph, solveResult, node);
+            PlannedNodeRates planned = PlanHologramMatcher.computePlannedRates(pinGraph, pinBalance, node);
+            if (planned == null) {
+                continue;
+            }
 
             VisibleLabel label = new VisibleLabel(pin, node, planned, comparison, cx, cy, cz, alpha);
             VISIBLE_LABELS.add(label);

@@ -5,6 +5,7 @@
 package com.typeomega.planomega.ui;
 
 import com.typeomega.planomega.api.PlanAPI;
+import com.typeomega.planomega.client.hologram.ActivePlanSession;
 import com.typeomega.planomega.data.RecipeRef;
 import com.typeomega.planomega.data.Settings;
 import com.typeomega.planomega.data.flowchart.Drawer;
@@ -148,6 +149,7 @@ public final class BoardSession {
             result = latest.balance();
             notices = result != null ? result.notes() : List.of();
             unset = Unanchored.of(graph);
+            ActivePlanSession.update(graph, result);
             rebuildModels();
             seenGraphVersion = graph.version();
         } else if (graph.version() != seenGraphVersion) {
@@ -189,6 +191,7 @@ public final class BoardSession {
         if (idx >= 0) plan.getGraphs().set(idx, graph);
         seenSolveVersion = Long.MIN_VALUE;
         seenGraphVersion = Long.MIN_VALUE;
+        ActivePlanSession.update(graph, null);
         PlanAPI.save();
         Sfx.CLICK.play();
         tick();
@@ -203,6 +206,7 @@ public final class BoardSession {
         if (idx >= 0) plan.getGraphs().set(idx, graph);
         seenSolveVersion = Long.MIN_VALUE;
         seenGraphVersion = Long.MIN_VALUE;
+        ActivePlanSession.update(graph, null);
         PlanAPI.save();
         Sfx.CLICK.play();
         tick();
@@ -217,6 +221,7 @@ public final class BoardSession {
         this.seenSolveVersion = Long.MIN_VALUE;
         this.seenGraphVersion = Long.MIN_VALUE;
         this.result = null;
+        ActivePlanSession.update(graph, null);
         Sfx.CLICK.play();
         tick();
     }
@@ -237,6 +242,7 @@ public final class BoardSession {
         this.seenSolveVersion = Long.MIN_VALUE;
         this.seenGraphVersion = Long.MIN_VALUE;
         this.result = null;
+        ActivePlanSession.update(graph, null);
         PlanAPI.save();
         Sfx.CLICK.play();
         tick();
@@ -245,6 +251,7 @@ public final class BoardSession {
     public void renamePlan(final int index, final String name) {
         final Plan plan = Plan.getInstance();
         if (!plan.renameSlot(index, name)) return;
+        ActivePlanSession.update(graph, null);
         PlanAPI.save();
         Sfx.CLICK.play();
     }
