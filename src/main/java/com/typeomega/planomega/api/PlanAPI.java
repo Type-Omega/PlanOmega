@@ -7,11 +7,10 @@ package com.typeomega.planomega.api;
 import com.typeomega.planomega.PlanOmega;
 import com.typeomega.planomega.data.flowchart.Graph;
 import com.typeomega.planomega.data.flowchart.Plan;
+import com.typeomega.planomega.data.flowchart.PlanStorage;
 import com.typeomega.planomega.data.flowchart.Serializer;
 import com.typeomega.planomega.data.flowchart.UndoHistory;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -69,9 +68,7 @@ public final class PlanAPI {
         final Plan plan = Plan.loaded();
         if (plan == null) return;
         try {
-            final File saveFile = getSaveFile();
-            final String encoded = Serializer.encodePlan(plan);
-            Files.writeString(saveFile.toPath(), encoded, StandardCharsets.UTF_8);
+            PlanStorage.saveTo(plan, getSaveFile().toPath());
         } catch (final Exception e) {
             PlanOmega.LOGGER.error("Failed to save PlanOmega plans", e);
         }

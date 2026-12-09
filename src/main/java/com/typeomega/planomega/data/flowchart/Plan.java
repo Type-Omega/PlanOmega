@@ -6,12 +6,11 @@ package com.typeomega.planomega.data.flowchart;
 
 import com.typeomega.planomega.PlanOmega;
 import com.typeomega.planomega.api.PlanAPI;
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 public class Plan {
@@ -119,6 +118,7 @@ public class Plan {
         if (index < 0 || index >= graphs.size()) return -1;
         final Graph source = graphs.get(index);
         final Graph copy = Serializer.decode(Serializer.encode(source));
+        copy.setSlot(UUID.randomUUID());
         copy.setName(uniqueCopyName(source.getName(), copySuffix));
         copy.setOpen(true);
         copy.setLastOpen(System.currentTimeMillis());
@@ -249,13 +249,26 @@ public class Plan {
     @Nullable
     public static Plan loadLocal() {
         try {
-            final File saveFile = PlanAPI.getSaveFile();
-            if (saveFile.isFile()) {
-                final String data = Files.readString(saveFile.toPath(), StandardCharsets.UTF_8);
-                return Serializer.decodePlan(data);
+            final Path savePath = PlanAPI.getSaveFile().toPath();
+            final Path legacyDir = savePath.getParent() != null ? savePath.getParent().resolve("plans") : null;
+            return PlanStorage.loadFrom(savePath, legacyDir);
+        } catch (final Exception | Error ignored) {
+            return null;
+        }
+    }
+
+    public static void refreshLoadedNodes() {
+        final Plan plan = INSTANCE;
+        if (plan == null) return;
+        for (int i = 0; i < plan.graphs.size(); i++) {
+            plan.reread(i);
+            final Graph g = plan.graphs.get(i);
+            for (final Node n : g.getNodes()) {
+                n.initExtractor();
+                n.refresh();
             }
-        } catch (final Exception | Error ignored) {}
-        return null;
+            g.touch();
+        }
     }
 
     public static void unloadPlan() {

@@ -179,6 +179,10 @@ public class Graph {
         return slot;
     }
 
+    void setSlot(final UUID slot) {
+        if (slot != null) this.slot = slot;
+    }
+
     public void setSpareSplit(final String leftover, @Nullable final Map<String, Double> shares) {
         if (shares == null || shares.isEmpty()) spareShares.remove(leftover);
         else spareShares.put(leftover, new TreeMap<>(shares));

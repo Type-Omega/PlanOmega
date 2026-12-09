@@ -99,6 +99,7 @@ public final class Serializer {
         final JsonArray arr = new JsonArray();
         for (final Graph g : plan.getGraphs()) {
             final JsonObject slot = new JsonObject();
+            slot.addProperty("slot", g.slot().toString());
             slot.addProperty("name", g.getName());
             slot.addProperty("open", g.isOpen());
             slot.addProperty("lastOpen", g.getLastOpen());
@@ -116,33 +117,58 @@ public final class Serializer {
     @NotNull
     public static Plan decodePlan(final String jsonStr) {
         final JsonObject root = GSON.fromJson(jsonStr, JsonObject.class);
-        if (root == null || !root.has("formatVersion") || root.get("formatVersion").getAsInt() != FORMAT_VERSION) {
-            throw new IllegalArgumentException("Unsupported or missing PlanOmega save formatVersion");
+        if (root == null) {
+            throw new IllegalArgumentException("Empty or invalid PlanOmega save JSON");
         }
-        final Plan plan = Plan.player() != null ? Plan.getInstance() : newPlan();
-        plan.getGraphs().clear();
-        plan.setActiveIndex(root.has("activeIndex") ? root.get("activeIndex").getAsInt() : 0);
-        plan.setSnapToGrid(root.has("snapToGrid") && root.get("snapToGrid").getAsBoolean());
-        if (root.has("graphs") && root.get("graphs").isJsonArray()) {
-            for (final JsonElement el : root.getAsJsonArray("graphs")) {
-                final JsonObject slot = el.getAsJsonObject();
-                final String name = slot.has("name") ? slot.get("name").getAsString() : "Plan";
-                final String data = slot.has("data") ? slot.get("data").getAsString() : "";
-                Graph g;
-                try {
-                    g = decode(data);
-                } catch (final RuntimeException e) {
-                    PlanOmega.LOGGER.warn("Could not decode slot '{}'; keeping raw data", name, e);
-                    g = new Graph(name);
-                    g.setUnreadable(data);
-                }
-                g.setName(name);
-                if (slot.has("open")) g.setOpen(slot.get("open").getAsBoolean());
-                if (slot.has("lastOpen")) g.setLastOpen(slot.get("lastOpen").getAsLong());
-                plan.getGraphs().add(g);
+        final Plan plan = newPlan();
+        if (root.has("formatVersion")) {
+            final int ver = root.get("formatVersion").getAsInt();
+            if (ver < 1 || ver > FORMAT_VERSION) {
+                throw new IllegalArgumentException("Unsupported PlanOmega save formatVersion: " + ver);
             }
+            decodeGraphsArray(root, plan);
+        } else if (root.has("schemaVersion") || root.has("nodes")) {
+            plan.getGraphs().add(LegacyPlanMigration.migrateSchemaV1(root));
+        } else if (root.has("graphs")) {
+            decodeGraphsArray(root, plan);
+        } else {
+            throw new IllegalArgumentException("Unrecognized PlanOmega save format");
         }
+
+        if (plan.getGraphs().isEmpty()) {
+            plan.getGraphs().add(new Graph("Plan 1"));
+        }
+        final int requested = root.has("activeIndex") ? root.get("activeIndex").getAsInt() : 0;
+        final int clamped = Math.max(0, Math.min(plan.getGraphs().size() - 1, requested));
+        plan.setSnapToGrid(root.has("snapToGrid") && root.get("snapToGrid").getAsBoolean());
+        plan.setActiveIndex(clamped);
         return plan;
+    }
+
+    private static void decodeGraphsArray(final JsonObject root, final Plan plan) {
+        if (!root.has("graphs") || !root.get("graphs").isJsonArray()) return;
+        for (final JsonElement el : root.getAsJsonArray("graphs")) {
+            final JsonObject slot = el.getAsJsonObject();
+            final String name = slot.has("name") ? slot.get("name").getAsString() : "Plan";
+            final String data = slot.has("data") ? slot.get("data").getAsString() : "";
+            Graph g;
+            try {
+                g = decode(data);
+            } catch (final RuntimeException e) {
+                PlanOmega.LOGGER.warn("Could not decode slot '{}'; keeping raw data", name, e);
+                g = new Graph(name);
+                g.setUnreadable(data);
+            }
+            if (slot.has("slot")) {
+                try {
+                    g.setSlot(UUID.fromString(slot.get("slot").getAsString()));
+                } catch (final IllegalArgumentException ignored) {}
+            }
+            g.setName(name);
+            if (slot.has("open")) g.setOpen(slot.get("open").getAsBoolean());
+            if (slot.has("lastOpen")) g.setLastOpen(slot.get("lastOpen").getAsLong());
+            plan.getGraphs().add(g);
+        }
     }
 
     private static Plan newPlan() {
@@ -158,6 +184,7 @@ public final class Serializer {
     public static JsonObject graphToJson(final Graph graph, final boolean pictures) {
         final JsonObject root = new JsonObject();
         root.addProperty("formatVersion", FORMAT_VERSION);
+        root.addProperty("slot", graph.slot().toString());
         root.addProperty("name", graph.getName());
         root.addProperty("zoom", graph.getZoom());
         root.addProperty("panX", graph.getPanX());
@@ -262,6 +289,11 @@ public final class Serializer {
 
     public static Graph jsonToGraph(final JsonObject root) {
         final Graph g = new Graph(root.has("name") ? root.get("name").getAsString() : "");
+        if (root.has("slot")) {
+            try {
+                g.setSlot(UUID.fromString(root.get("slot").getAsString()));
+            } catch (final IllegalArgumentException ignored) {}
+        }
         if (root.has("zoom")) g.setZoom(root.get("zoom").getAsFloat());
         if (root.has("panX")) g.setPanX(root.get("panX").getAsFloat());
         if (root.has("panY")) g.setPanY(root.get("panY").getAsFloat());
@@ -338,8 +370,13 @@ public final class Serializer {
         if (no.has("machineConfig")) {
             final JsonObject cfg = no.getAsJsonObject("machineConfig");
             if (cfg.has("profileId")) n.machineConfig.profileId = cfg.get("profileId").getAsString();
+            final MachineProfile profile = MachineProfileRegistry.get(n.machineConfig.profileId);
+            if (profile != null) {
+                for (final SettingDef<?> def : profile.settings()) {
+                    n.machineConfig.settings.putIfAbsent(def.key, def.defaultValue);
+                }
+            }
             if (cfg.has("settings")) {
-                final MachineProfile profile = MachineProfileRegistry.get(n.machineConfig.profileId);
                 for (final var e : cfg.getAsJsonObject("settings").entrySet()) {
                     n.machineConfig.settings.put(e.getKey(), coerceSetting(profile, e.getKey(), e.getValue()));
                 }
