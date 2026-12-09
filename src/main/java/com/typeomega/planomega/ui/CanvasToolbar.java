@@ -100,23 +100,6 @@ public final class CanvasToolbar {
         hits.add(new Hit(rx, y, recW, h, onAddRecipe));
     }
 
-    public void drawBottomSearch(
-            final int canvasX,
-            final int canvasW,
-            final int screenH,
-            final int mx,
-            final int my,
-            final Runnable onOpenSearch) {
-        final int w = Math.min(200, Math.max(120, canvasW - 40));
-        final int h = 18;
-        final int x = canvasX + (canvasW - w) / 2;
-        final int y = screenH - h - 10;
-        final boolean hov = mx >= x && mx < x + w && my >= y && my < y + h;
-        Hyb.well(x, y, w, h, Hyb.PICTURE, Hyb.SHADOW, hov ? Hyb.GOLD : Hyb.HIGHLIGHT);
-        Hyb.text(Lang.tr("planomega.resource.search_hint"), x + 6, y + 5, Hyb.MUTED);
-        hits.add(new Hit(x, y, w, h, onOpenSearch));
-    }
-
     public boolean mouseClicked(final double mx, final double my) {
         for (final Hit hit : hits) {
             if (hit.contains(mx, my)) {

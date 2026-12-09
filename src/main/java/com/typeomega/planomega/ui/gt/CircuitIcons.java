@@ -5,6 +5,7 @@
 package com.typeomega.planomega.ui.gt;
 
 import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
+import com.typeomega.planomega.ui.mui.GuiDraw;
 import com.typeomega.planomega.ui.theme.Hyb;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -40,6 +41,10 @@ public final class CircuitIcons {
         }
         final String num = String.valueOf(config);
         final int w = Hyb.width(num);
+        final var pose = GuiDraw.graphics().pose();
+        pose.pushPose();
+        pose.translate(0, 0, 100);
         Hyb.text(num, x + size - w - 2, y + size - 9, 1f, Hyb.INK, true);
+        pose.popPose();
     }
 }

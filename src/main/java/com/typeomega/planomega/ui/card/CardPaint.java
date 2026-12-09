@@ -7,6 +7,7 @@ package com.typeomega.planomega.ui.card;
 import com.typeomega.planomega.data.flowchart.PinRule;
 import com.typeomega.planomega.ui.CardInlineEditor;
 import com.typeomega.planomega.ui.gt.CircuitIcons;
+import com.typeomega.planomega.ui.mui.GuiDraw;
 import com.typeomega.planomega.ui.theme.Fmt;
 import com.typeomega.planomega.ui.theme.Hyb;
 import com.typeomega.planomega.ui.theme.Icons;
@@ -122,7 +123,11 @@ public final class CardPaint {
         }
 
         if (m.circuit >= 0) {
-            CircuitIcons.draw(m.circuit, wx + 4, wy + 4, CardLayout.CIRCUIT);
+            final var pose = GuiDraw.graphics().pose();
+            pose.pushPose();
+            pose.translate(0, 0, 200);
+            CircuitIcons.draw(m.circuit, wx + 3, wy + 3, CardLayout.CIRCUIT);
+            pose.popPose();
         }
 
         final PinRule rule = PinRule.of(m.node);

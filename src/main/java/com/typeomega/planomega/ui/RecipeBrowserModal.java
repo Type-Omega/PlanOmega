@@ -78,7 +78,12 @@ public final class RecipeBrowserModal {
     }
 
     public void openEmpty() {
+        openWithQuery("");
+    }
+
+    public void openWithQuery(final String q) {
         resetFilters(null, -1, false);
+        query = q != null ? q : "";
         open = true;
         searchFocused = true;
         refresh();
@@ -139,6 +144,10 @@ public final class RecipeBrowserModal {
         anchorIsOutput = isOutput;
     }
 
+    private int pageSize() {
+        return modalW >= 460 ? 6 : 4;
+    }
+
     private void refresh() {
         RecipeCatalog.ensureBuilt();
         final List<RecipeMeta> filtered = RecipeCatalog.get().index().filterRecipes(
@@ -147,7 +156,7 @@ public final class RecipeBrowserModal {
         machineTypes = new ArrayList<>(grouped.keySet());
         activeTab = machineTypes.isEmpty() ? 0 : Math.max(0, Math.min(machineTypes.size() - 1, activeTab));
         tabScroll = Math.max(0, Math.min(Math.max(0, machineTypes.size() - 1), tabScroll));
-        final int pages = RecipeIndex.pageCount(currentRecipes().size(), 4);
+        final int pages = RecipeIndex.pageCount(currentRecipes().size(), pageSize());
         page = Math.max(0, Math.min(pages - 1, page));
     }
 
@@ -159,10 +168,10 @@ public final class RecipeBrowserModal {
     public void draw(final int cx, final int cy, final int cw, final int ch, final int mx, final int my, final AddCallback onAdd) {
         if (!open) return;
         hits.clear();
-        modalW = Math.min(540, Math.max(360, cw - 24));
-        modalH = Math.min(390, Math.max(300, ch - 24));
+        modalW = Math.min(500, Math.max(340, cw - 32));
+        modalH = Math.min(316, Math.max(250, ch - 68));
         modalX = cx + (cw - modalW) / 2;
-        modalY = cy + (ch - modalH) / 2;
+        modalY = cy + 30 + Math.max(0, (ch - 68 - modalH) / 2);
 
         Hyb.dropShadow(modalX, modalY, modalW, modalH);
         Hyb.bevel(modalX, modalY, modalW, modalH, Hyb.MENU, Hyb.HIGHLIGHT, Hyb.SHADOW, Hyb.KEY_EDGE, 1);
@@ -232,7 +241,7 @@ public final class RecipeBrowserModal {
         Hyb.text(Hyb.fit(hint, searchW - 8), searchX + 4, searchY + 4, query.isEmpty() && !searchFocused ? Hyb.MUTED : Hyb.INK);
         hits.add(new Hit(searchX, searchY, searchW, searchH, b -> searchFocused = true));
 
-        final int pages = RecipeIndex.pageCount(recs.size(), 4);
+        final int pages = RecipeIndex.pageCount(recs.size(), pageSize());
         final String pStr = Lang.tr("planomega.browser.page", page + 1, pages);
         Hyb.textRight(pStr, x + w - 20, y2 + 4, Hyb.MUTED);
     }
@@ -244,12 +253,13 @@ public final class RecipeBrowserModal {
         final int gh = modalH - 146;
         Hyb.well(gx, gy, gw, gh, Hyb.CANVAS, Hyb.SHADOW, Hyb.HIGHLIGHT);
 
-        final List<RecipeMeta> slice = RecipeIndex.pageSlice(currentRecipes(), page, 4);
-        final int cardW = (gw - 18) / 2;
+        final int cols = modalW >= 460 ? 3 : 2;
+        final List<RecipeMeta> slice = RecipeIndex.pageSlice(currentRecipes(), page, cols * 2);
+        final int cardW = (gw - 6 * (cols + 1)) / cols;
         final int cardH = (gh - 18) / 2;
         for (int i = 0; i < slice.size(); i++) {
-            final int col = i % 2;
-            final int row = i / 2;
+            final int col = i % cols;
+            final int row = i / cols;
             final int cx = gx + 6 + col * (cardW + 6);
             final int cy = gy + 6 + row * (cardH + 6);
             drawMiniCard(slice.get(i), cx, cy, cardW, cardH, mx, my, onAdd);
@@ -436,7 +446,7 @@ public final class RecipeBrowserModal {
     }
 
     private void stepPage(final int dir) {
-        final int pages = RecipeIndex.pageCount(currentRecipes().size(), 4);
+        final int pages = RecipeIndex.pageCount(currentRecipes().size(), pageSize());
         if (pages > 1) page = (page + dir + pages) % pages;
     }
 

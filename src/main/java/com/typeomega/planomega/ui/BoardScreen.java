@@ -192,7 +192,7 @@ public final class BoardScreen extends Screen {
             pose.popPose();
             GuiDraw.disableScissor();
 
-            // 3. Chrome: TopBar, OverviewRail, NoticeBar, CanvasToolbar, Minimap (above 3D item icons at z=400)
+            // 3. Chrome (z = 400): TopBar, OverviewRail, ResourcePanel, NoticeBar, CanvasToolbar, Minimap
             pose.pushPose();
             pose.translate(0, 0, 400);
             topBar.draw(session, planTabMenu, plansModal, shareModal, width, mouseX, mouseY);
@@ -203,19 +203,30 @@ public final class BoardScreen extends Screen {
                     () -> { machineDropdown.close(); recipeBrowser.close(); powerPicker.toggle(); },
                     session::arrange, this::fitView,
                     () -> { machineDropdown.close(); powerPicker.close(); recipeBrowser.openEmpty(); });
-            canvasToolbar.drawBottomSearch(canvasX, canvasW, height, mouseX, mouseY, recipeBrowser::openEmpty);
+            resourcePanel.drawCanvasSearchBar(canvasX, canvasW, height, mouseX, mouseY);
             minimap.draw(session, canvasX, canvasY, canvasW, canvasH);
+            pose.popPose();
 
-            // 4. Popups & Modals
+            // 4. Dropdowns & Context Menus (z = 700)
+            pose.pushPose();
+            pose.translate(0, 0, 700);
             machineDropdown.draw(session, canvasX, canvasY, canvasW, canvasH, zoom, panX, panY, mouseX, mouseY);
             powerPicker.draw(session, canvasX, canvasW, mouseX, mouseY);
-            recipeBrowser.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY, this::addRecipeFromBrowser);
             planTabMenu.draw(session, width, height, mouseX, mouseY);
+            cardActionMenu.draw(session, canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
+            pose.popPose();
+
+            // 5. Modals (z = 1000)
+            pose.pushPose();
+            pose.translate(0, 0, 1000);
+            recipeBrowser.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY, this::addRecipeFromBrowser);
             plansModal.draw(session, width, height, mouseX, mouseY);
             shareModal.draw(session, width, height, mouseX, mouseY);
-            cardActionMenu.draw(session, canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
+            pose.popPose();
 
-            // 5. Port hover tooltip or Card hover detail popup
+            // 6. Tooltips (z = 1300)
+            pose.pushPose();
+            pose.translate(0, 0, 1300);
             final boolean modalOpen = machineDropdown.isOpen() || recipeBrowser.isOpen()
                     || cardActionMenu.isOpen() || plansModal.isOpen() || shareModal.isOpen();
             final var hoveredPort = cardInteraction.hoveredPort();
@@ -415,7 +426,7 @@ public final class BoardScreen extends Screen {
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
         if (inlineEditor.isEditing()) return inlineEditor.keyPressed(session, keyCode);
         if (rail.isFilterFocused()) return rail.keyPressed(keyCode);
-        if (resourcePanel.isSearchFocused()) return resourcePanel.keyPressed(keyCode);
+        if (resourcePanel.isSearchFocused()) return resourcePanel.keyPressed(keyCode, recipeBrowser::openWithQuery);
         if (plansModal.isOpen()) return plansModal.keyPressed(keyCode);
         if (shareModal.isOpen()) return shareModal.keyPressed(keyCode);
         if (planTabMenu.isOpen()) return planTabMenu.keyPressed(session, keyCode);

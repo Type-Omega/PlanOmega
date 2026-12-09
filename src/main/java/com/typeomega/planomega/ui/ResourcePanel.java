@@ -7,6 +7,7 @@ import com.typeomega.planomega.util.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -19,7 +20,6 @@ public final class ResourcePanel {
     public static final int WIDTH = 186;
     public static final int COLLAPSED_WIDTH = 20;
     private static final int HEADER_H = 20;
-    private static final int SEARCH_H = 20;
     private static final int CELL = 18;
     private static final int GAP = 2;
 
@@ -49,7 +49,7 @@ public final class ResourcePanel {
     }
 
     public boolean isSearchFocused() {
-        return searchFocused && !collapsed;
+        return searchFocused;
     }
 
     @Nullable
@@ -103,7 +103,7 @@ public final class ResourcePanel {
         drawBtn(nextX, nextY, nextW, nextH, ">", mx, my);
 
         final int gridTop = panelY + HEADER_H + 2;
-        final int gridBottom = panelY + panelH - SEARCH_H - 4;
+        final int gridBottom = panelY + panelH - 4;
         final int cols = Math.max(1, (panelW - 8 + GAP) / (CELL + GAP));
         final int rows = Math.max(1, (gridBottom - gridTop + GAP) / (CELL + GAP));
         perPage = cols * rows;
@@ -131,15 +131,21 @@ public final class ResourcePanel {
             cellHits.add(new CellHit(cx, cy, entry));
             if (hov) hoveredEntry = entry;
         }
+    }
 
-        // Bottom search well
-        searchX = panelX + 4;
-        searchY = panelY + panelH - SEARCH_H;
-        searchW = panelW - 8;
-        searchBoxH = 16;
-        Hyb.well(searchX, searchY, searchW, searchBoxH, Hyb.PICTURE, Hyb.SHADOW, searchFocused ? Hyb.GOLD : Hyb.HIGHLIGHT);
-        final String hint = query.isEmpty() && !searchFocused ? Lang.tr("planomega.resource.search_hint") : query + (searchFocused ? "_" : "");
-        Hyb.text(Hyb.fit(hint, searchW - 8), searchX + 4, searchY + 4, query.isEmpty() && !searchFocused ? Hyb.MUTED : Hyb.INK);
+    public void drawCanvasSearchBar(final int canvasX, final int canvasW, final int screenH, final int mx, final int my) {
+        searchW = Math.min(220, Math.max(120, canvasW - 40));
+        searchBoxH = 18;
+        searchX = canvasX + (canvasW - searchW) / 2;
+        searchY = screenH - 26;
+        final boolean hov = inRect(mx, my, searchX, searchY, searchW, searchBoxH);
+        Hyb.well(searchX, searchY, searchW, searchBoxH, Hyb.PICTURE, Hyb.SHADOW,
+                searchFocused ? Hyb.GOLD : (hov ? Hyb.LIT : Hyb.HIGHLIGHT));
+        final String hint = query.isEmpty() && !searchFocused
+                ? Lang.tr("planomega.resource.search_hint")
+                : query + (searchFocused ? "_" : "");
+        Hyb.text(Hyb.fit(hint, searchW - 10), searchX + 5, searchY + 5,
+                query.isEmpty() && !searchFocused ? Hyb.MUTED : Hyb.INK);
     }
 
     public void drawTooltip(final int mx, final int my, final int screenW, final int screenH) {
@@ -159,6 +165,10 @@ public final class ResourcePanel {
     }
 
     public boolean mouseClicked(final double mx, final double my, final int button, final BiConsumer<String, Boolean> onPickResource) {
+        if (inRect(mx, my, searchX, searchY, searchW, searchBoxH)) {
+            searchFocused = true;
+            return true;
+        }
         if (mx < panelX || mx >= panelX + panelW || my < panelY || my >= panelY + panelH) {
             searchFocused = false;
             return false;
@@ -177,10 +187,6 @@ public final class ResourcePanel {
         if (inRect(mx, my, nextX, nextY, nextW, nextH)) {
             final int pages = RecipeIndex.pageCount(filtered.size(), Math.max(1, perPage));
             page = (page + 1) % pages;
-            return true;
-        }
-        if (inRect(mx, my, searchX, searchY, searchW, searchBoxH)) {
-            searchFocused = true;
             return true;
         }
         searchFocused = false;
@@ -204,10 +210,15 @@ public final class ResourcePanel {
         return true;
     }
 
-    public boolean keyPressed(final int keyCode) {
+    public boolean keyPressed(final int keyCode, final Consumer<String> onSubmitSearch) {
         if (!isSearchFocused()) return false;
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             searchFocused = false;
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            searchFocused = false;
+            onSubmitSearch.accept(query);
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !query.isEmpty()) {
