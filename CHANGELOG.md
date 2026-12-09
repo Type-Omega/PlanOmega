@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.3 - 2026-12-09
+
+### Added
+- Plans can be deleted, renamed and duplicated; every change is saved at once.
+- A recipe picker inside the board; cards can be wired, and their machine count, pin and amperage edited from an action menu.
+
+### Fixed
+- Recipes sent from EMI or JEI are queued correctly again.
+- Card rates include parallel throughput, and generated EU/t is shown apart from consumed EU/t; the overview rail no longer draws past its edge.
+- Changing a card's machine can be undone safely.
+- Plans are saved atomically, power nodes come back after a reload, and v1 plans are migrated.
+- Factory holograms follow edits to the active plan, keep their slots after saving, and use parallel rates.
+
 ## 0.1.2 - 2026-12-06
 
 ### Fixed
