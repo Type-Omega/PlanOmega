@@ -258,5 +258,16 @@
   "planomega.port.set": "Set",
   "planomega.port.tip_recipes": "R: Recipes (what makes it)",
   "planomega.port.tip_uses": "U: Uses (what uses it)",
-  "planomega.port.tip_connect": "LMB: Connect  |  RMB: Disconnect"
+  "planomega.port.tip_connect": "LMB: Connect  |  RMB: Disconnect",
+  "planomega.topbar.plans": "Plans",
+  "planomega.topbar.share": "Share",
+  "planomega.rail.filter_hint": "Filter resources...",
+  "planomega.rail.nothing_out": "Nothing coming out yet.",
+  "planomega.plans.new": "New Plan",
+  "planomega.share.title": "Share Plan",
+  "planomega.share.copy": "Copy Code",
+  "planomega.share.import": "Import Code",
+  "planomega.share.copied": "Copied share code to clipboard.",
+  "planomega.share.imported": "Imported plan: %s",
+  "planomega.share.invalid": "Clipboard does not contain a valid plan code."
 }

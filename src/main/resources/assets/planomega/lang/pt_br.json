@@ -258,5 +258,16 @@
   "planomega.port.set": "Definir",
   "planomega.port.tip_recipes": "R: Receitas (o que produz)",
   "planomega.port.tip_uses": "U: Usos (o que consome)",
-  "planomega.port.tip_connect": "Clique esq.: Conectar  |  Clique dir.: Desconectar"
+  "planomega.port.tip_connect": "Clique esq.: Conectar  |  Clique dir.: Desconectar",
+  "planomega.topbar.plans": "Planos",
+  "planomega.topbar.share": "Compartilhar",
+  "planomega.rail.filter_hint": "Filtrar recursos...",
+  "planomega.rail.nothing_out": "Nada saindo ainda.",
+  "planomega.plans.new": "Novo Plano",
+  "planomega.share.title": "Compartilhar Plano",
+  "planomega.share.copy": "Copiar Código",
+  "planomega.share.import": "Importar Código",
+  "planomega.share.copied": "Código copiado para a área de transferência.",
+  "planomega.share.imported": "Plano importado: %s",
+  "planomega.share.invalid": "A área de transferência não contém um código válido."
 }

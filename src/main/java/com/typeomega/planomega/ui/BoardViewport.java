@@ -29,7 +29,12 @@ public final class BoardViewport {
         Hyb.endBatch();
     }
 
-    public static void fitView(final BoardSession session, final int width, final int height) {
+    public static void fitView(
+            final BoardSession session,
+            final int width,
+            final int height,
+            final int leftWidth,
+            final int rightWidth) {
         final Graph g = session.graph();
         if (g.nodes.isEmpty() && g.drawers.isEmpty()) {
             g.setPanX(0);
@@ -52,7 +57,7 @@ public final class BoardViewport {
             maxX = Math.max(maxX, d.getX() + DrawerPaint.W);
             maxY = Math.max(maxY, d.getY() + DrawerPaint.H);
         }
-        final float cw = Math.max(100, width - OverviewRail.WIDTH - 40);
+        final float cw = Math.max(100, width - leftWidth - rightWidth - 40);
         final float ch = Math.max(100, height - TopBar.HEIGHT - 40);
         final float rawZoom = Math.min(cw / Math.max(1, maxX - minX), ch / Math.max(1, maxY - minY));
         final float zoom = Math.max(0.35f, Math.min(1.25f, rawZoom));

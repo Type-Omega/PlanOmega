@@ -258,5 +258,16 @@
   "planomega.port.set": "设置",
   "planomega.port.tip_recipes": "R: 配方（如何生产）",
   "planomega.port.tip_uses": "U: 用途（用于何处）",
-  "planomega.port.tip_connect": "左键: 连接  |  右键: 断开"
+  "planomega.port.tip_connect": "左键: 连接  |  右键: 断开",
+  "planomega.topbar.plans": "计划",
+  "planomega.topbar.share": "分享",
+  "planomega.rail.filter_hint": "过滤资源...",
+  "planomega.rail.nothing_out": "暂无产出。",
+  "planomega.plans.new": "新建计划",
+  "planomega.share.title": "分享计划",
+  "planomega.share.copy": "复制代码",
+  "planomega.share.import": "导入代码",
+  "planomega.share.copied": "已复制分享代码到剪贴板。",
+  "planomega.share.imported": "已导入计划：%s",
+  "planomega.share.invalid": "剪贴板中没有有效的计划代码。"
 }

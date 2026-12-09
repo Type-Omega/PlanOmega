@@ -4,16 +4,16 @@
  */
 package com.typeomega.planomega.ui;
 
-import com.typeomega.planomega.api.PlanAPI;
 import com.typeomega.planomega.data.flowchart.Graph;
 import com.typeomega.planomega.data.flowchart.Plan;
 import com.typeomega.planomega.ui.theme.Hyb;
 import com.typeomega.planomega.ui.theme.Icons;
+import com.typeomega.planomega.util.Lang;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Top bar: {@code +} (new plan), plan tabs, {@code /s} rate unit toggle, {@code EU/t} toggle, undo/redo.
+ * Top bar 1:1 with GTNH Planner: plan tabs + {@code +} on the left, {@code Plans} & {@code Share} on the right.
  */
 public final class TopBar {
 
@@ -30,6 +30,8 @@ public final class TopBar {
     public void draw(
             final BoardSession session,
             final PlanTabMenu tabMenu,
+            final PlansModal plansModal,
+            final ShareModal shareModal,
             final int width,
             final int mouseX,
             final int mouseY) {
@@ -41,22 +43,14 @@ public final class TopBar {
         final int y = 4;
         final int h = 18;
 
-        // + New Plan button
-        final int plusW = 18;
-        drawKey(x, y, plusW, h, mouseX, mouseY);
-        final int[] pPos = Icons.centred(x, y, plusW, h);
-        Icons.plus(pPos[0], pPos[1], Hyb.INK);
-        hits.add(new HitRect(x, y, plusW, h, 0, session::newPlan));
-        x += plusW + 4;
-
-        // Plan tabs
+        // Plan tabs on the left
         final Plan plan = Plan.getInstance();
         final List<Graph> graphs = plan.getGraphs();
         for (int i = 0; i < graphs.size(); i++) {
             final Graph g = graphs.get(i);
             if (!g.isOpen()) continue;
             final boolean active = i == plan.getActiveIndex();
-            final String title = Hyb.fit(g.getName().isEmpty() ? "Plan " + (i + 1) : g.getName(), 90);
+            final String title = Hyb.fit(g.getName().isEmpty() ? "Plan " + (i + 1) : g.getName(), 96);
             final int closeW = active ? 12 : 0;
             final int tw = Hyb.width(title) + 12 + closeW;
             if (x + tw > width - 160) break;
@@ -82,40 +76,38 @@ public final class TopBar {
             x += tw + 3;
         }
 
-        // Right-aligned controls: Undo, Redo, /s unit, EU/t toggle
+        // + New Plan button immediately after tabs (1:1 with GTNH Planner)
+        final int plusW = 18;
+        drawKey(x, y, plusW, h, mouseX, mouseY);
+        final int[] pPos = Icons.centred(x, y, plusW, h);
+        Icons.plus(pPos[0], pPos[1], Hyb.INK);
+        hits.add(new HitRect(x, y, plusW, h, 0, session::newPlan));
+
+        // Right-aligned Plans & Share buttons
         int rx = width - 6;
 
-        final String euLabel = "EU/t";
-        final int euW = Hyb.width(euLabel) + 10;
-        rx -= euW;
-        drawKey(rx, y, euW, h, mouseX, mouseY);
-        Hyb.text(euLabel, rx + 5, y + 5, session.energyView() ? Hyb.ENERGY : Hyb.MUTED);
-        hits.add(new HitRect(rx, y, euW, h, 0, session::toggleEnergyView));
+        final String shareLabel = Lang.tr("planomega.topbar.share");
+        final int shareW = Hyb.width(shareLabel) + 22;
+        rx -= shareW;
+        drawKey(rx, y, shareW, h, mouseX, mouseY);
+        Icons.share(rx + 5, y + 4, shareModal.isOpen() ? Hyb.GOLD : Hyb.INK);
+        Hyb.text(shareLabel, rx + 17, y + 5, shareModal.isOpen() ? Hyb.GOLD : Hyb.INK);
+        hits.add(new HitRect(rx, y, shareW, h, 0, () -> {
+            plansModal.close();
+            shareModal.toggle();
+        }));
         rx -= 4;
 
-        final String unitLabel = session.rateUnit().suffix;
-        final int unitW = Hyb.width(unitLabel) + 10;
-        rx -= unitW;
-        drawKey(rx, y, unitW, h, mouseX, mouseY);
-        Hyb.text(unitLabel, rx + 5, y + 5, Hyb.INK);
-        hits.add(new HitRect(rx, y, unitW, h, 0, session::cycleRateUnit));
-        rx -= 6;
-
-        final var hist = PlanAPI.undoHistory(session.graph());
-        final int redoW = 18;
-        rx -= redoW;
-        drawKey(rx, y, redoW, h, mouseX, mouseY);
-        final int[] rPos = Icons.centred(rx, y, redoW, h);
-        Icons.redo(rPos[0], rPos[1], hist.canRedo() ? Hyb.INK : Hyb.MUTED);
-        hits.add(new HitRect(rx, y, redoW, h, 0, session::redo));
-        rx -= 2;
-
-        final int undoW = 18;
-        rx -= undoW;
-        drawKey(rx, y, undoW, h, mouseX, mouseY);
-        final int[] uPos = Icons.centred(rx, y, undoW, h);
-        Icons.undo(uPos[0], uPos[1], hist.canUndo() ? Hyb.INK : Hyb.MUTED);
-        hits.add(new HitRect(rx, y, undoW, h, 0, session::undo));
+        final String plansLabel = Lang.tr("planomega.topbar.plans");
+        final int plansW = Hyb.width(plansLabel) + 22;
+        rx -= plansW;
+        drawKey(rx, y, plansW, h, mouseX, mouseY);
+        Icons.plans(rx + 5, y + 4, plansModal.isOpen() ? Hyb.GOLD : Hyb.INK);
+        Hyb.text(plansLabel, rx + 17, y + 5, plansModal.isOpen() ? Hyb.GOLD : Hyb.INK);
+        hits.add(new HitRect(rx, y, plansW, h, 0, () -> {
+            shareModal.close();
+            plansModal.toggle();
+        }));
     }
 
     public boolean mouseClicked(final double mx, final double my) {
