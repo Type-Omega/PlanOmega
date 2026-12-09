@@ -6,19 +6,11 @@ package com.typeomega.planomega.ui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.typeomega.planomega.data.RecipeRef;
-import com.typeomega.planomega.data.Settings;
 import com.typeomega.planomega.data.flowchart.Drawer;
 import com.typeomega.planomega.data.flowchart.Graph;
 import com.typeomega.planomega.data.flowchart.Node;
-import com.typeomega.planomega.data.provider.GTCEuCoils;
-import com.typeomega.planomega.data.provider.GTKeys;
 import com.typeomega.planomega.integration.PendingRecipeQueue;
-import com.typeomega.planomega.integration.gtna.GTNAIntegration;
-import com.typeomega.planomega.integration.gtna.SteamMachineConfig;
-import com.typeomega.planomega.power.PowerRegistry;
-import com.typeomega.planomega.power.PowerSetting;
-import com.typeomega.planomega.power.PowerSource;
-import com.typeomega.planomega.power.game.PowerPorts;
+import com.typeomega.planomega.layout.NewNodeSpot;
 import com.typeomega.planomega.ui.canvas.WireLayer;
 import com.typeomega.planomega.ui.card.CardLayout;
 import com.typeomega.planomega.ui.card.CardModel;
@@ -55,9 +47,9 @@ public final class BoardScreen extends Screen {
     private double dragStartWorldX, dragStartWorldY;
     private int dragOrigX, dragOrigY;
 
-    @Nullable
-    private UUID dropdownNodeId;
-    private boolean powerPickerOpen;
+    private final MachineDropdown machineDropdown = new MachineDropdown();
+    private final PowerPicker powerPicker = new PowerPicker();
+    private final RecipePicker recipePicker = new RecipePicker();
     private UUID forcedHoverNodeId;
     private boolean suppressAutoHover;
     private boolean pendingFitView;
@@ -70,15 +62,7 @@ public final class BoardScreen extends Screen {
         }
     }
 
-    private record DropdownHit(int x, int y, int w, int h, String label, boolean active, Runnable action) {
-        boolean contains(final double mx, final double my) {
-            return mx >= x && mx < x + w && my >= y && my < y + h;
-        }
-    }
-
     private final List<CanvasButton> canvasButtons = new ArrayList<>();
-    private final List<DropdownHit> dropdownHits = new ArrayList<>();
-    private final List<DropdownHit> powerPickerHits = new ArrayList<>();
 
     public BoardScreen() {
         super(Component.translatable("planomega.screen.title"));
@@ -92,16 +76,29 @@ public final class BoardScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        drainPendingRecipes();
+        session.tick();
+    }
+
+    private void drainPendingRecipes() {
         final List<RecipeRef> pending = PendingRecipeQueue.drainAll();
         if (!pending.isEmpty()) {
-            final List<int[]> cards = new java.util.ArrayList<>();
+            final List<int[]> cards = new ArrayList<>();
             session.graph().nodes.values().forEach(n -> cards.add(new int[] { n.x, n.y }));
             for (int i = 0; i < pending.size(); i++) {
-                final int[] at = com.typeomega.planomega.layout.NewNodeSpot.of(cards, i);
+                final int[] at = NewNodeSpot.of(cards, i);
                 session.addRecipe(pending.get(i), at[0], at[1]);
             }
         }
-        session.tick();
+    }
+
+    private void addRecipeFromPicker(final RecipeRef ref) {
+        final List<int[]> cards = new ArrayList<>();
+        session.graph().nodes.values().forEach(n -> cards.add(new int[] { n.x, n.y }));
+        final int[] at = NewNodeSpot.of(cards, 0);
+        final Node created = session.addRecipe(ref, at[0], at[1]);
+        session.selected.clear();
+        session.selected.add(created.id);
     }
 
     @Override
@@ -113,6 +110,7 @@ public final class BoardScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        drainPendingRecipes();
         if (pendingFitView) {
             pendingFitView = false;
             fitView();
@@ -191,21 +189,16 @@ public final class BoardScreen extends Screen {
             noticeBar.draw(session, canvasX, width, height);
             drawCanvasButtons(mouseX, mouseY);
 
-            // 4. Machine dropdown or Power picker (if open)
-            dropdownHits.clear();
-            powerPickerHits.clear();
-            if (dropdownNodeId != null) {
-                drawMachineDropdown(canvasX, canvasY, canvasW, canvasH, zoom, panX, panY, mouseX, mouseY);
-            }
-            if (powerPickerOpen) {
-                drawPowerPicker(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
-            }
+            // 4. Machine dropdown, Power picker, or Recipe picker (if open)
+            machineDropdown.draw(session, canvasX, canvasY, canvasW, canvasH, zoom, panX, panY, mouseX, mouseY);
+            powerPicker.draw(session, canvasX, canvasW, mouseX, mouseY);
+            recipePicker.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
 
             // 5. Hover detail popup drawn in screen space (never breaks card row layout)
             final UUID effectiveHover = forcedHoverNodeId != null
                     ? forcedHoverNodeId
                     : (suppressAutoHover ? null : hoveredNodeId);
-            if (effectiveHover != null && draggingId == null && dropdownNodeId == null) {
+            if (effectiveHover != null && draggingId == null && !machineDropdown.isOpen() && !recipePicker.isOpen()) {
                 final CardModel cm = session.cardModel(effectiveHover);
                 final Node hn = session.graph().nodes.get(effectiveHover);
                 if (cm != null) {
@@ -245,16 +238,23 @@ public final class BoardScreen extends Screen {
     private void drawCanvasButtons(final int mx, final int my) {
         canvasButtons.clear();
         final String[] labels = {
+            Lang.tr("planomega.toolbar.add_recipe"),
             Lang.tr("planomega.btn.arrange"),
             Lang.tr("planomega.btn.fit"),
             Lang.tr("planomega.btn.non_recipe")
         };
         final Runnable[] actions = {
+            () -> {
+                machineDropdown.close();
+                powerPicker.close();
+                recipePicker.open();
+            },
             session::arrange,
             this::fitView,
             () -> {
-                dropdownNodeId = null;
-                powerPickerOpen = !powerPickerOpen;
+                machineDropdown.close();
+                recipePicker.close();
+                powerPicker.toggle();
             }
         };
         int bx = width - 10;
@@ -268,182 +268,6 @@ public final class BoardScreen extends Screen {
             Hyb.text(labels[i], bx + 6, by + 5, Hyb.INK);
             canvasButtons.add(new CanvasButton(bx, by, bw, bh, labels[i], actions[i]));
             bx -= 4;
-        }
-    }
-
-    private void drawMachineDropdown(
-            final int cx,
-            final int cy,
-            final int cw,
-            final int ch,
-            final float zoom,
-            final float panX,
-            final float panY,
-            final int mx,
-            final int my) {
-        final Node n = session.graph().nodes.get(dropdownNodeId);
-        if (n == null) return;
-        final List<DropdownEntry> entries = buildDropdownEntries(n);
-        if (entries.isEmpty()) return;
-
-        final int sx = Math.round(cx + cw / 2f + panX + (n.x + 62) * zoom);
-        final int sy = Math.round(cy + ch / 2f + panY + (n.y + CardLayout.HEADER) * zoom);
-        final int bw = 176;
-        final int rowH = 15;
-        final int bh = entries.size() * rowH + 6;
-        final int clampedX = Math.max(cx + 4, Math.min(cx + cw - bw - 4, sx));
-        final int clampedY = Math.max(cy + 4, Math.min(cy + ch - bh - 4, sy));
-        Hyb.dropShadow(clampedX, clampedY, bw, bh);
-        Hyb.bevel(clampedX, clampedY, bw, bh, Hyb.MENU, Hyb.HIGHLIGHT, Hyb.SHADOW, Hyb.KEY_EDGE, 1);
-
-        for (int i = 0; i < entries.size(); i++) {
-            final DropdownEntry e = entries.get(i);
-            final int ry = clampedY + 3 + i * rowH;
-            final boolean hov = mx >= clampedX + 2 && mx < clampedX + bw - 2 && my >= ry && my < ry + rowH;
-            if (hov) {
-                Hyb.rect(clampedX + 2, ry, bw - 4, rowH, Hyb.KEY_HOVER);
-            }
-            Hyb.text(Hyb.fit(e.label(), bw - 12), clampedX + 6, ry + 3, e.active() ? Hyb.GOLD : Hyb.INK);
-            dropdownHits.add(new DropdownHit(clampedX + 2, ry, bw - 4, rowH, e.label(), e.active(), e.action()));
-        }
-    }
-
-    private record DropdownEntry(String label, boolean active, Runnable action) {}
-
-    private List<DropdownEntry> buildDropdownEntries(final Node n) {
-        final List<DropdownEntry> entries = new ArrayList<>();
-        if (n.isPower()) {
-            final PowerSource src = PowerRegistry.get(n.powerSource);
-            if (src != null) {
-                for (final PowerSetting setting : src.settings()) {
-                    if (setting instanceof final PowerSetting.Select sel && !sel.options().isEmpty()) {
-                        final String cur = n.powerSettings.getOrDefault(sel.id(), sel.defaultKey());
-                        for (final PowerSetting.Option opt : sel.options()) {
-                            if (entries.size() >= 14) break;
-                            entries.add(new DropdownEntry(
-                                    sel.label() + ": " + opt.label(),
-                                    opt.key().equals(cur),
-                                    () -> {
-                                        n.powerSettings.put(sel.id(), opt.key());
-                                        PowerPorts.build(n);
-                                        session.graph().touch();
-                                    }));
-                        }
-                    } else if (setting instanceof final PowerSetting.Toggle tog) {
-                        final boolean cur = Boolean.parseBoolean(
-                                n.powerSettings.getOrDefault(tog.id(), String.valueOf(tog.defaultOn())));
-                        entries.add(new DropdownEntry(
-                                tog.label() + ": " + Lang.tr(cur ? "planomega.toggle.on" : "planomega.toggle.off"),
-                                cur,
-                                () -> {
-                                    n.powerSettings.put(tog.id(), String.valueOf(!cur));
-                                    PowerPorts.build(n);
-                                    session.graph().touch();
-                                }));
-                    }
-                }
-            }
-            return entries;
-        }
-
-        final boolean isMulti = n.machineConfig.getBoolean(Settings.GT_MULTIBLOCK.key());
-        final int curParallels = n.machineConfig.getInt(Settings.PARALLELS.key());
-        final int curHeat = n.machineConfig.getInt(Settings.MACHINE_HEAT.key());
-        final int recipeHeat = (int) n.properties.getOrDefault(GTKeys.COIL_HEAT, 0);
-
-        entries.add(new DropdownEntry(Lang.tr("planomega.machine.singleblock"), !isMulti && curParallels <= 1, () -> {
-            n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), false);
-            n.machineConfig.settings.put(Settings.PARALLELS.key(), 1);
-            n.machineConfig.settings.put(Settings.SPEED.key(), 100);
-            n.machineConfig.settings.put(Settings.MACHINE_HEAT.key(), 0);
-            SteamMachineConfig.clear(n.machineConfig.settings);
-            session.graph().touch();
-        }));
-        entries.add(new DropdownEntry(Lang.tr("planomega.machine.multiblock"), isMulti && curParallels <= 1 && curHeat == 0, () -> {
-            n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
-            n.machineConfig.settings.put(Settings.PARALLELS.key(), 1);
-            n.machineConfig.settings.put(Settings.SPEED.key(), 100);
-            SteamMachineConfig.clear(n.machineConfig.settings);
-            session.graph().touch();
-        }));
-        for (final int p : new int[] { 4, 16, 64, 256 }) {
-            entries.add(new DropdownEntry(Lang.tr("planomega.machine.parallel", p), isMulti && curParallels == p, () -> {
-                n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
-                n.machineConfig.settings.put(Settings.PARALLELS.key(), p);
-                n.machineConfig.settings.put(Settings.SPEED.key(), 100);
-                SteamMachineConfig.clear(n.machineConfig.settings);
-                session.graph().touch();
-            }));
-        }
-        final GTNAIntegration.SteamSpec steamSpec = GTNAIntegration.findSteamSpec(n.recipeTypeId);
-        if (steamSpec != null) {
-            final int curLevel = n.machineConfig.getInt(Settings.STEAM_LEVEL.key());
-            for (final int casing : new int[] { GTNAIntegration.BRONZE, GTNAIntegration.STEEL }) {
-                final GTNAIntegration.Level lv = steamSpec.level(casing);
-                entries.add(new DropdownEntry(
-                        Lang.tr(casing == GTNAIntegration.STEEL ? "planomega.machine.steam_steel"
-                                : "planomega.machine.steam_bronze", lv.parallel()),
-                        curLevel == casing,
-                        () -> {
-                            SteamMachineConfig.apply(n.machineConfig.settings, lv, casing);
-                            session.graph().touch();
-                        }));
-            }
-            if (curLevel > 0 && steamSpec.overclock()) {
-                final int curOc = n.machineConfig.getInt(Settings.STEAM_OC.key());
-                for (int oc = 0; oc <= 4; oc++) {
-                    final int o = oc;
-                    entries.add(new DropdownEntry(Lang.tr("planomega.machine.steam_overclock", oc), curOc == oc, () -> {
-                        n.machineConfig.settings.put(Settings.STEAM_OC.key(), o);
-                        session.graph().touch();
-                    }));
-                }
-            }
-        }
-        if (recipeHeat > 0) {
-            for (final GTCEuCoils.Coil coil : GTCEuCoils.ALL) {
-                entries.add(new DropdownEntry(
-                        coil.name() + " (" + coil.temperature() + "K)",
-                        curHeat == coil.temperature(),
-                        () -> {
-                            n.machineConfig.settings.put(Settings.GT_MULTIBLOCK.key(), true);
-                            n.machineConfig.settings.put(Settings.MACHINE_HEAT.key(), coil.temperature());
-                            session.graph().touch();
-                        }));
-            }
-        }
-        return entries;
-    }
-
-    private void drawPowerPicker(
-            final int cx, final int cy, final int cw, final int ch, final int mx, final int my) {
-        final List<PowerSource> sources = PowerRegistry.all();
-        final int bw = 220;
-        final int rowH = 16;
-        final int bh = sources.size() * rowH + 24;
-        final int px = cx + cw - bw - 12;
-        final int py = TopBar.HEIGHT + 30;
-        Hyb.dropShadow(px, py, bw, bh);
-        Hyb.bevel(px, py, bw, bh, Hyb.MENU, Hyb.HIGHLIGHT, Hyb.SHADOW, Hyb.KEY_EDGE, 1);
-        Hyb.text(Lang.tr("planomega.btn.non_recipe"), px + 8, py + 6, Hyb.GOLD);
-        for (int i = 0; i < sources.size(); i++) {
-            final PowerSource src = sources.get(i);
-            final int ry = py + 20 + i * rowH;
-            final boolean hov = mx >= px + 4 && mx < px + bw - 4 && my >= ry && my < ry + rowH;
-            if (hov) {
-                Hyb.rect(px + 4, ry, bw - 8, rowH, Hyb.KEY_HOVER);
-            }
-            final String label = src.unlock() != null ? "[" + src.unlock() + "] " + src.name() : src.name();
-            Hyb.text(Hyb.fit(label, bw - 14), px + 8, ry + 4, Hyb.INK);
-            powerPickerHits.add(new DropdownHit(px + 4, ry, bw - 8, rowH, label, false, () -> {
-                final Graph g = session.graph();
-                final int wx = Math.round(-g.getPanX() / Math.max(0.25f, g.getZoom())) - CardLayout.W / 2;
-                final int wy = Math.round(-g.getPanY() / Math.max(0.25f, g.getZoom())) - 60;
-                final Node node = Node.power(src.id(), java.util.Map.of(), wx, wy);
-                PowerPorts.build(node);
-                g.addNode(node);
-                g.touch();
-            }));
         }
     }
 
@@ -485,26 +309,11 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean mouseClicked(final double mx, final double my, final int button) {
-        if (powerPickerOpen) {
-            for (final DropdownHit hit : powerPickerHits) {
-                if (hit.contains(mx, my)) {
-                    hit.action().run();
-                    powerPickerOpen = false;
-                    return true;
-                }
-            }
-            powerPickerOpen = false;
+        if (recipePicker.isOpen()) {
+            return recipePicker.mouseClicked(mx, my, button, this::addRecipeFromPicker);
         }
-        if (dropdownNodeId != null) {
-            for (final DropdownHit hit : dropdownHits) {
-                if (hit.contains(mx, my)) {
-                    hit.action().run();
-                    dropdownNodeId = null;
-                    return true;
-                }
-            }
-            dropdownNodeId = null;
-        }
+        if (powerPicker.mouseClicked(mx, my)) return true;
+        if (machineDropdown.mouseClicked(mx, my)) return true;
         if (topBar.mouseClicked(mx, my)) return true;
         for (final CanvasButton cb : canvasButtons) {
             if (cb.contains(mx, my)) {
@@ -529,7 +338,7 @@ public final class BoardScreen extends Screen {
             final CardLayout cl = session.cardLayout(n.id);
             if (cl == null) continue;
             if (wx >= n.x && wx < n.x + CardLayout.W && wy >= n.y && wy < n.y + cl.height) {
-                dropdownNodeId = null;
+                machineDropdown.close();
                 final float lx = wx - n.x;
                 final float ly = wy - n.y;
                 if (ly < CardLayout.HEADER) {
@@ -538,7 +347,7 @@ public final class BoardScreen extends Screen {
                         return true;
                     }
                     if (lx >= 62 && lx < 220) {
-                        dropdownNodeId = n.id;
+                        machineDropdown.open(n.id);
                         return true;
                     }
                     if (lx >= CardLayout.W - 44) {
@@ -570,7 +379,7 @@ public final class BoardScreen extends Screen {
             }
         }
 
-        dropdownNodeId = null;
+        machineDropdown.close();
         session.selected.clear();
         panning = true;
         return true;
@@ -617,6 +426,7 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(final double mx, final double my, final double delta) {
+        if (recipePicker.isOpen()) return recipePicker.mouseScrolled(delta);
         if (rail.mouseScrolled(mx, my, delta, height - TopBar.HEIGHT)) return true;
         final Graph g = session.graph();
         final float next = Math.max(0.25f, Math.min(2.0f, g.getZoom() * (delta > 0 ? 1.1f : 0.9f)));
@@ -626,6 +436,9 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+        if (recipePicker.isOpen()) {
+            return recipePicker.keyPressed(keyCode, this::addRecipeFromPicker);
+        }
         if (keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
             session.deleteSelected();
             return true;
@@ -639,6 +452,14 @@ public final class BoardScreen extends Screen {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(final char codePoint, final int modifiers) {
+        if (recipePicker.isOpen()) {
+            return recipePicker.charTyped(codePoint);
+        }
+        return super.charTyped(codePoint, modifiers);
     }
 
     public void setSuppressAutoHover(final boolean suppress) {
@@ -656,14 +477,14 @@ public final class BoardScreen extends Screen {
         final var nodes = session.graph().getNodes();
         if (!nodes.isEmpty()) {
             forcedHoverNodeId = null;
-            dropdownNodeId = nodes.iterator().next().id;
+            machineDropdown.open(nodes.iterator().next().id);
         }
     }
 
     public void hoverFirstNode() {
         final var nodes = session.graph().getNodes();
         if (!nodes.isEmpty()) {
-            dropdownNodeId = null;
+            machineDropdown.close();
             forcedHoverNodeId = nodes.iterator().next().id;
         }
     }

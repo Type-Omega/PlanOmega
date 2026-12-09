@@ -242,5 +242,7 @@
   "planomega.machine.steam_steel": "Grande a vapor aço (GTNA x%s)",
   "planomega.machine.steam_overclock": "Overclock a vapor %s",
   "planomega.toggle.on": "LIGADO",
-  "planomega.toggle.off": "DESLIGADO"
+  "planomega.toggle.off": "DESLIGADO",
+  "planomega.toast.recipe_not_found": "Não foi possível adicionar essa receita ao Plan Omega.",
+  "planomega.picker.search_hint": "Digite para buscar (@mod, máquina, receita)..."
 }

@@ -1,6 +1,8 @@
 package com.typeomega.planomega.integration.emi;
 
+import com.typeomega.planomega.data.RecipeRef;
 import com.typeomega.planomega.integration.IntegrationBridge.XeiLookup;
+import com.typeomega.planomega.recipe.RecipeCatalog;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -27,6 +29,9 @@ public final class EmiLookupHelper {
         final String recipeId = recipeContext != null && recipeContext.getId() != null
                 ? recipeContext.getId().toString()
                 : null;
+        final RecipeRef fallbackRecipe = recipeContext != null
+                ? RecipeCatalog.fromRecipe(recipeContext.getBackingRecipe())
+                : null;
 
         String resourceKey = null;
         final EmiIngredient ing = hovered.getStack();
@@ -44,7 +49,7 @@ public final class EmiLookupHelper {
                 }
             }
         }
-        if (recipeId == null && resourceKey == null) return Optional.empty();
-        return Optional.of(new XeiLookup(recipeId, resourceKey, null));
+        if (recipeId == null && resourceKey == null && fallbackRecipe == null) return Optional.empty();
+        return Optional.of(new XeiLookup(recipeId, resourceKey, fallbackRecipe));
     }
 }

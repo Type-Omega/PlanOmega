@@ -231,6 +231,13 @@ public final class BoardSession {
         return node;
     }
 
+    public Node addPowerNode(final String sourceId, final int x, final int y) {
+        final Node node = Node.power(sourceId, Map.of(), x, y);
+        com.typeomega.planomega.power.game.PowerPorts.build(node);
+        edit(() -> graph.addNode(node));
+        return node;
+    }
+
     public void stepTier(final UUID nodeId, final int dir) {
         final Node n = graph.nodes.get(nodeId);
         if (n == null) return;

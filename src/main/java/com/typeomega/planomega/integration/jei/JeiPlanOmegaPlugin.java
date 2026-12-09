@@ -32,6 +32,7 @@ public final class JeiPlanOmegaPlugin implements IModPlugin {
     private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(PlanOmega.MOD_ID, "jei_plugin");
     private static volatile @Nullable IJeiRuntime jeiRuntime;
     private static volatile boolean eventsRegistered = false;
+    private static volatile @Nullable XeiLookup lastHoveredLookup;
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -44,7 +45,14 @@ public final class JeiPlanOmegaPlugin implements IModPlugin {
         if (!eventsRegistered) {
             eventsRegistered = true;
             MinecraftForge.EVENT_BUS.addListener(JeiPlanOmegaPlugin::onScreenInit);
+            MinecraftForge.EVENT_BUS.addListener(JeiPlanOmegaPlugin::onScreenRender);
         }
+    }
+
+    private static void onScreenRender(final ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof IRecipesGui)) return;
+        getHovered(event.getScreen(), event.getMouseX(), event.getMouseY())
+                .ifPresent(lookup -> lastHoveredLookup = lookup);
     }
 
     private static void onScreenInit(final ScreenEvent.Init.Post event) {
@@ -54,8 +62,12 @@ public final class JeiPlanOmegaPlugin implements IModPlugin {
             final Minecraft mc = Minecraft.getInstance();
             final double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth());
             final double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight());
-            getHovered(screen, mx, my).ifPresent(PendingRecipeQueue::enqueueLookup);
-            mc.setScreen(new BoardScreen());
+            final XeiLookup lookup = getHovered(screen, mx, my).orElse(lastHoveredLookup);
+            if (lookup != null && PendingRecipeQueue.enqueueLookup(lookup)) {
+                mc.setScreen(new BoardScreen());
+            } else if (mc.player != null) {
+                mc.player.displayClientMessage(Component.translatable("planomega.toast.recipe_not_found"), true);
+            }
         }).bounds(screen.width - 22, 6, 16, 16).build();
         event.addListener(btn);
     }

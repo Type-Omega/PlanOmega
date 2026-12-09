@@ -35,6 +35,19 @@ public final class PendingRecipeQueue {
         return false;
     }
 
+    public static boolean enqueueRecipe(@Nullable final net.minecraft.world.item.crafting.Recipe<?> recipe) {
+        if (recipe == null) return false;
+        if (recipe.getId() != null && enqueueById(recipe.getId().toString())) {
+            return true;
+        }
+        final RecipeRef built = RecipeCatalog.fromRecipe(recipe);
+        if (built != null) {
+            PENDING_RECIPES.addLast(built);
+            return true;
+        }
+        return false;
+    }
+
     public static boolean enqueueLookup(@Nullable final IntegrationBridge.XeiLookup lookup) {
         if (lookup == null) return false;
         if (lookup.recipeId() != null && enqueueById(lookup.recipeId())) return true;

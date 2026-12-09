@@ -242,5 +242,7 @@
   "planomega.machine.steam_steel": "大型蒸汽 钢（GTNA x%s）",
   "planomega.machine.steam_overclock": "蒸汽超频 %s",
   "planomega.toggle.on": "开",
-  "planomega.toggle.off": "关"
+  "planomega.toggle.off": "关",
+  "planomega.toast.recipe_not_found": "无法将该配方添加到 Plan Omega。",
+  "planomega.picker.search_hint": "输入搜索（@模组、机器、配方）..."
 }

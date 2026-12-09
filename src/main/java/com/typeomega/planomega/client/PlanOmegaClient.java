@@ -2,12 +2,15 @@ package com.typeomega.planomega.client;
 
 import com.typeomega.planomega.client.hologram.HologramClientManager;
 import com.typeomega.planomega.client.hologram.HologramRenderer;
+import com.typeomega.planomega.data.flowchart.Node;
 import com.typeomega.planomega.integration.IntegrationBridge;
 import com.typeomega.planomega.integration.PendingRecipeQueue;
+import com.typeomega.planomega.power.game.PowerPorts;
 import com.typeomega.planomega.recipe.RecipeCatalogManager;
 import com.typeomega.planomega.ui.BoardScreen;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -22,6 +25,7 @@ public final class PlanOmegaClient {
     private PlanOmegaClient() {}
 
     public static void init(final IEventBus modBus) {
+        Node.powerBuilder = PowerPorts::build;
         modBus.addListener(PlanOmegaKeybinds::register);
         MinecraftForge.EVENT_BUS.addListener(PlanOmegaClient::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(PlanOmegaClient::onScreenKeyPressed);
@@ -55,8 +59,11 @@ public final class PlanOmegaClient {
         final Optional<IntegrationBridge.XeiLookup> lookup = IntegrationBridge.readHoveredFromXei(event.getScreen(), mx, my);
         if (lookup.isPresent()) {
             event.setCanceled(true);
-            PendingRecipeQueue.enqueueLookup(lookup.get());
-            mc.setScreen(new BoardScreen());
+            if (PendingRecipeQueue.enqueueLookup(lookup.get())) {
+                mc.setScreen(new BoardScreen());
+            } else {
+                mc.player.displayClientMessage(Component.translatable("planomega.toast.recipe_not_found"), true);
+            }
         }
     }
 }

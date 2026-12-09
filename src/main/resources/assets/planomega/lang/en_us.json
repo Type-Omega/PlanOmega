@@ -242,5 +242,7 @@
   "planomega.machine.steam_steel": "Large Steam steel (GTNA x%s)",
   "planomega.machine.steam_overclock": "Steam overclock %s",
   "planomega.toggle.on": "ON",
-  "planomega.toggle.off": "OFF"
+  "planomega.toggle.off": "OFF",
+  "planomega.toast.recipe_not_found": "Could not resolve that recipe into Plan Omega.",
+  "planomega.picker.search_hint": "Type to search (@mod, machine, recipe)..."
 }

@@ -19,6 +19,13 @@ public record RecipeRef(
     public RecipeRef(
             final String recipeId,
             final String recipeTypeId,
+            final String machineName) {
+        this(recipeId, recipeTypeId, machineName, null, List.of());
+    }
+
+    public RecipeRef(
+            final String recipeId,
+            final String recipeTypeId,
             final String machineName,
             @Nullable final Recipe<?> recipe) {
         this(recipeId, recipeTypeId, machineName, recipe, List.of());
