@@ -336,6 +336,35 @@ public final class BoardSession {
         });
     }
 
+    public void setMachineCount(final UUID nodeId, final PinRule rule, final double count) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        edit(() -> {
+            GraphActions.setMachineCount(n, rule, count);
+            graph.touch();
+        });
+    }
+
+    public void setPortTargetRate(
+            final UUID nodeId, final int portIndex, final boolean output, final double ratePerSecond) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        edit(() -> {
+            GraphActions.setPortTargetRate(n, portIndex, output, ratePerSecond);
+            graph.touch();
+        });
+    }
+
+    public void togglePortTarget(
+            final UUID nodeId, final int portIndex, final boolean output, final double currentPerSecond) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        edit(() -> {
+            GraphActions.togglePortTarget(n, portIndex, output, currentPerSecond);
+            graph.touch();
+        });
+    }
+
     public void deleteNode(final UUID nodeId) {
         if (!graph.nodes.containsKey(nodeId)) return;
         edit(() -> {

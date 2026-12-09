@@ -17,6 +17,8 @@ import com.typeomega.planomega.data.flowchart.balancer.BalanceResult;
 import com.typeomega.planomega.data.flowchart.balancer.Balancer;
 import com.typeomega.planomega.data.flowchart.balancer.External;
 import com.typeomega.planomega.data.flowchart.balancer.PortRef;
+import com.typeomega.planomega.data.flowchart.balancer.UpToLoop;
+import com.typeomega.planomega.data.flowchart.balancer.UpToReadout;
 import com.typeomega.planomega.data.provider.GTKeys;
 import com.typeomega.planomega.data.provider.GTProvider;
 import com.typeomega.planomega.machines.web.Tiers;
@@ -25,8 +27,12 @@ import com.typeomega.planomega.power.PowerRegistry;
 import com.typeomega.planomega.power.PowerSource;
 import com.typeomega.planomega.power.game.PowerPorts;
 import com.typeomega.planomega.ui.Resources;
+import com.typeomega.planomega.ui.theme.Fmt;
+import com.typeomega.planomega.ui.theme.Hyb;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -50,7 +56,8 @@ public final class CardModel {
             double perSecond,
             boolean wired,
             String key,
-            double extra) {
+            double extra,
+            double targetRate) {
 
         public double wiredPerSecond() {
             return Math.max(0, perSecond - extra);
@@ -103,6 +110,11 @@ public final class CardModel {
     public final String stall;
     @Nullable
     public final PowerView power;
+    @Nullable
+    public final CardFace.Foot foot;
+    public final Map<Integer, CardFace.Tone> inputTones;
+    public final Map<Integer, CardFace.Tone> outputTones;
+    public final int frameEdgeColor;
 
     private CardModel(
             final Node node,
@@ -125,7 +137,11 @@ public final class CardModel {
             final int circuit,
             final int recipeHeat,
             @Nullable final String stall,
-            @Nullable final PowerView power) {
+            @Nullable final PowerView power,
+            @Nullable final CardFace.Foot foot,
+            final Map<Integer, CardFace.Tone> inputTones,
+            final Map<Integer, CardFace.Tone> outputTones,
+            final int frameEdgeColor) {
         this.node = node;
         this.machineName = machineName;
         this.machineStack = machineStack;
@@ -147,6 +163,10 @@ public final class CardModel {
         this.recipeHeat = recipeHeat;
         this.stall = stall;
         this.power = power;
+        this.foot = foot;
+        this.inputTones = inputTones;
+        this.outputTones = outputTones;
+        this.frameEdgeColor = frameEdgeColor;
     }
 
     public boolean hasStall() {
@@ -202,6 +222,54 @@ public final class CardModel {
         final long baseGenEut = Math.max(0L, (long) node.properties.getOrDefault(GTKeys.GEN_EU_PER_TICK, 0L));
         final long genEuPerTick = baseGenEut > 0 ? baseGenEut * Math.max(1, eff.throughputFactor()) : 0L;
 
+        final PinRule rule = PinRule.of(node);
+        UpToReadout upTo = null;
+        UpToLoop.Kind loopKind = null;
+        if (result instanceof final BalanceResult.Solved solved && solved.auto() != null) {
+            for (final UpToReadout ro : solved.auto().upTo()) {
+                if (ro.node().equals(node.id)) {
+                    upTo = ro;
+                    break;
+                }
+            }
+            loopKind = CardFace.loopOf(solved.auto().upToLoops(), node.id);
+        }
+        final List<CardFace.Forced> forced = new ArrayList<>();
+        if (rule == PinRule.EXACT) {
+            for (final PortView pv : ins) {
+                if (pv.hasExtra()) {
+                    forced.add(new CardFace.Forced(
+                            pv.name(), Fmt.rate(pv.extra(), Fmt.RateUnit.SECOND, pv.isFluid())));
+                }
+            }
+        }
+        final CardFace.Foot foot = CardFace.foot(
+                rule,
+                node.machineConfig.getMachineCount(),
+                upTo,
+                forced,
+                ref -> portDisplayName(graph, ref),
+                id -> {
+                    final Node other = graph.nodes.get(id);
+                    return other != null ? other.machineName : null;
+                },
+                Hyb::width,
+                loopKind);
+
+        final Map<Integer, CardFace.Tone> inTones = new HashMap<>();
+        for (int i = 0; i < ins.size(); i++) {
+            final CardFace.Tone tone = CardFace.why(rule, upTo, node.id, false, i);
+            if (tone != null) inTones.put(i, tone);
+        }
+        final Map<Integer, CardFace.Tone> outTones = new HashMap<>();
+        for (int i = 0; i < outs.size(); i++) {
+            final CardFace.Tone tone = CardFace.why(rule, upTo, node.id, true, i);
+            if (tone != null) outTones.put(i, tone);
+        }
+        final int frameEdgeColor = loopKind != null
+                ? CardFace.loopTone(loopKind)
+                : CardFace.edge(foot);
+
         final ItemStack machineStack = resolveMachineIcon(node, tier);
         return new CardModel(
                 node,
@@ -220,11 +288,23 @@ public final class CardModel {
                 eff.energyPerT(),
                 genEuPerTick,
                 ops,
-                PinRule.of(node) != PinRule.ANY,
+                rule != PinRule.ANY,
                 circuit,
                 recipeHeat,
                 eff.stall(),
-                powerView);
+                powerView,
+                foot,
+                Map.copyOf(inTones),
+                Map.copyOf(outTones),
+                frameEdgeColor);
+    }
+
+    private static String portDisplayName(final Graph graph, final PortRef ref) {
+        final Node n = graph.nodes.get(ref.nodeId());
+        if (n == null) return "";
+        final var list = ref.input() ? n.inputs : n.outputs;
+        if (ref.portIndex() < 0 || ref.portIndex() >= list.size()) return "";
+        return list.get(ref.portIndex()).getDisplayName();
     }
 
     private static PortView portView(
@@ -249,6 +329,7 @@ public final class CardModel {
         }
         final ItemStack item = port.getValue() instanceof final ItemStack is ? is : port.getDisplayStack();
         final FluidStack fluid = port.getValue() instanceof final FluidStack fs ? fs : null;
+        final double target = (output ? node.targetOutputRates : node.targetInputRates).getOrDefault(index, 0.0);
         return new PortView(
                 index,
                 output,
@@ -259,7 +340,8 @@ public final class CardModel {
                 perSec,
                 wired,
                 port.key(),
-                extra);
+                extra,
+                target);
     }
 
     private static boolean isWired(final Node node, final Graph graph, final int idx, final boolean output) {

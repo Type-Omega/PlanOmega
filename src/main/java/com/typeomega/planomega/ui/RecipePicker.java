@@ -31,8 +31,12 @@ public final class RecipePicker {
     }
 
     public void open() {
+        open("");
+    }
+
+    public void open(final String initialQuery) {
         open = true;
-        query = "";
+        query = initialQuery != null ? initialQuery : "";
         selectedIndex = 0;
         scroll = 0;
         refreshResults();

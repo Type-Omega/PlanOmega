@@ -4,18 +4,18 @@
  */
 package com.typeomega.planomega.ui.card;
 
-import com.typeomega.planomega.util.Lang;
-
 import com.typeomega.planomega.data.flowchart.PinRule;
+import com.typeomega.planomega.ui.CardInlineEditor;
 import com.typeomega.planomega.ui.gt.CircuitIcons;
 import com.typeomega.planomega.ui.theme.Fmt;
 import com.typeomega.planomega.ui.theme.Hyb;
 import com.typeomega.planomega.ui.theme.Icons;
+import com.typeomega.planomega.util.Lang;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Draws a recipe card in board space matching GTNH Planner's clean card look.
+ * Draws a recipe card in board space matching GTNH Planner's 1:1 visual layout.
  */
 public final class CardPaint {
 
@@ -33,6 +33,7 @@ public final class CardPaint {
             final boolean selected,
             final boolean hovered,
             final boolean unset,
+            @Nullable final CardInlineEditor editor,
             final int x,
             final int y) {
         Hyb.dropShadow(x, y, CardLayout.W, l.height);
@@ -42,15 +43,17 @@ public final class CardPaint {
             Hyb.ring(x, y, CardLayout.W, l.height, 2, Hyb.SELECTION);
         } else if (m.hasStall()) {
             Hyb.ring(x, y, CardLayout.W, l.height, 2, Hyb.RED_INK);
+        } else if (m.frameEdgeColor != 0) {
+            Hyb.ring(x, y, CardLayout.W, l.height, 1, m.frameEdgeColor);
         } else if (hovered) {
             Hyb.ring(x, y, CardLayout.W, l.height, 1, Hyb.LIT);
         }
 
         drawHeader(m, x, y);
-        drawWell(m, l, unset, x, y);
-        drawRails(m, l, unit, x, y);
+        drawWell(m, l, unset, editor, x, y);
+        drawRails(m, l, unit, editor, x, y);
         drawStrip(m, l, x, y);
-        drawFoot(m, l, x, y);
+        CardFootPaint.drawFoot(m, l, x, y);
     }
 
     private static void drawHeader(final CardModel m, final int x, final int y) {
@@ -58,16 +61,11 @@ public final class CardPaint {
         final int hy = y + CardLayout.HEAD_Y;
         final int btn = 16;
 
-        // ☰ Actions, Pin, ⚙ Settings buttons
+        // ☰ Actions and ⚙ Settings buttons (1:1 with GTNH Planner header)
         Hyb.bevel(hx, hy + 2, btn, btn, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
         Hyb.text("\u2630", hx + 4, hy + 6, Hyb.INK);
 
-        final int pinX = hx + btn + 2;
-        Hyb.bevel(pinX, hy + 2, btn, btn, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
-        final int[] pinPos = Icons.centred(pinX, hy + 2, btn, btn);
-        Icons.pin(pinPos[0], pinPos[1], m.pinned ? Hyb.GOLD : Hyb.MUTED);
-
-        final int gearX = pinX + btn + 2;
+        final int gearX = hx + btn + 2;
         Hyb.bevel(gearX, hy + 2, btn, btn, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
         final int[] gearPos = Icons.centred(gearX, hy + 2, btn, btn);
         Icons.gear(gearPos[0], gearPos[1], m.hasStall() ? Hyb.RED_INK : Hyb.MUTED);
@@ -105,7 +103,12 @@ public final class CardPaint {
     }
 
     private static void drawWell(
-            final CardModel m, final CardLayout l, final boolean unset, final int x, final int y) {
+            final CardModel m,
+            final CardLayout l,
+            final boolean unset,
+            @Nullable final CardInlineEditor editor,
+            final int x,
+            final int y) {
         final int wx = x + CardLayout.WELL_X;
         final int wy = y + CardLayout.RAILS_Y;
         final int ww = CardLayout.WELL_W;
@@ -113,7 +116,7 @@ public final class CardPaint {
         Hyb.well(wx, wy, ww, wh, Hyb.PICTURE, Hyb.SHADOW, Hyb.HIGHLIGHT);
 
         final int picX = wx + (ww - CardLayout.ITEM) / 2;
-        final int picY = wy + 12;
+        final int picY = wy + 10;
         if (!m.machineStack.isEmpty()) {
             Hyb.item(m.machineStack, picX, picY, CardLayout.ITEM, 0);
         }
@@ -128,32 +131,75 @@ public final class CardPaint {
         final int countY = wy + CardLayout.PICTURE + CardLayout.COUNT_GAP;
         Hyb.textCentered(countStr, wx + ww / 2f, countY, countColor);
 
-        if (rule != PinRule.ANY) {
-            final String ruleStr = Lang.tr("planomega.card.rule." + rule.name().toLowerCase(java.util.Locale.ROOT)) + " "
-                + m.node.machineConfig.getMachineCount();
-            Hyb.textCentered(ruleStr, wx + ww / 2f, countY + 11, Hyb.GOLD);
-        } else if (unset) {
-            Hyb.textCentered(Lang.tr("planomega.card.set_count"), wx + ww / 2f, countY + 11, Hyb.MUTED);
+        final int ctrlY = countY + 12;
+        final boolean editingCount = editor != null && editor.isEditingCount(m.node.id);
+        if (rule == PinRule.ANY && !editingCount) {
+            final String label = unset ? Lang.tr("planomega.card.set_count") : Lang.tr("planomega.card.rule.any");
+            Hyb.textCentered(label, wx + ww / 2f, ctrlY + 1, unset ? Hyb.MUTED : Hyb.INK);
+        } else {
+            final String ruleWord = rule == PinRule.ANY
+                    ? Lang.tr("planomega.card.rule.up_to")
+                    : Lang.tr("planomega.card.rule." + rule.name().toLowerCase(java.util.Locale.ROOT));
+            final String valStr = editingCount
+                    ? editor.buffer() + "_"
+                    : CardFace.setText(m.node.machineConfig.getMachineCount());
+            final int rw = Hyb.width(ruleWord);
+            final int boxW = Math.max(24, Hyb.width(valStr) + 8);
+            final int totalW = rw + 4 + boxW;
+            final int rx = wx + (ww - totalW) / 2;
+            Hyb.text(ruleWord, rx, ctrlY + 2, Hyb.MUTED);
+            final int bx = rx + rw + 4;
+            Hyb.bevel(bx, ctrlY, boxW, 12, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO,
+                    editingCount ? Hyb.GOLD : Hyb.KEY_EDGE, 1);
+            Hyb.textCentered(valStr, bx + boxW / 2f, ctrlY + 2, editingCount ? Hyb.GOLD : Hyb.INK);
         }
     }
 
-    private static void drawRails(final CardModel m, final CardLayout l, final Fmt.RateUnit unit, final int x, final int y) {
+    private static void drawRails(
+            final CardModel m,
+            final CardLayout l,
+            final Fmt.RateUnit unit,
+            @Nullable final CardInlineEditor editor,
+            final int x,
+            final int y) {
         for (int i = 0; i < m.inputs.size(); i++) {
-            drawPortRow(m.inputs.get(i), unit, x + CardLayout.IN_RAIL_X, y + l.inputRowY(i), false);
+            drawPortRow(m, m.inputs.get(i), m.inputTones.get(i), unit, editor,
+                    x + CardLayout.IN_RAIL_X, y + l.inputRowY(i), false);
         }
         if (l.powerRowY >= 0) {
             drawPowerRow(m.euPerTick, x + CardLayout.IN_RAIL_X, y + l.powerRowY);
         }
         for (int i = 0; i < m.outputs.size(); i++) {
-            drawPortRow(m.outputs.get(i), unit, x + CardLayout.OUT_RAIL_X, y + l.outputRowY(i), true);
+            drawPortRow(m, m.outputs.get(i), m.outputTones.get(i), unit, editor,
+                    x + CardLayout.OUT_RAIL_X, y + l.outputRowY(i), true);
         }
     }
 
     private static void drawPortRow(
-            final CardModel.PortView p, final Fmt.RateUnit unit, final int rx, final int ry, final boolean rightAlign) {
-        Hyb.tile(rx, ry + CardLayout.BOX_Y, CardLayout.RAIL_W, CardLayout.BOX_H);
-        if (!p.wired()) {
-            Hyb.dashed(rx, ry + CardLayout.BOX_Y, CardLayout.RAIL_W, CardLayout.BOX_H, Hyb.MUTED);
+            final CardModel m,
+            final CardModel.PortView p,
+            @Nullable final CardFace.Tone reasonTone,
+            final Fmt.RateUnit unit,
+            @Nullable final CardInlineEditor editor,
+            final int rx,
+            final int ry,
+            final boolean rightAlign) {
+        final int bx = rx;
+        final int by = ry + CardLayout.BOX_Y;
+        final int bw = CardLayout.RAIL_W;
+        final int bh = CardLayout.BOX_H;
+
+        Hyb.tile(bx, by, bw, bh);
+        if (reasonTone != null) {
+            final int[] stripes = CardFace.stripes(reasonTone);
+            Hyb.rect(bx + 1, by + 1, bw - 2, bh - 2, stripes[0]);
+            for (int sy = 2; sy < bh - 2; sy += 4) {
+                Hyb.rect(bx + 1, by + sy, bw - 2, 1, stripes[1]);
+            }
+            Hyb.ring(bx, by, bw, bh, 1, reasonTone.colour);
+        } else if (!p.wired()) {
+            final int tint = p.output() ? Hyb.PRODUCT_INK : Hyb.SOURCE_INK;
+            Hyb.ring(bx, by, bw, bh, 1, Hyb.mix(tint, Hyb.FRAME, 0.45f));
         }
 
         final int iconX = rightAlign ? rx + CardLayout.RAIL_W - CardLayout.ICON_X - CardLayout.ICON : rx + CardLayout.ICON_X;
@@ -164,17 +210,39 @@ public final class CardPaint {
         final String rateNum = Fmt.compact(p.perSecond() * unit.perSecond);
         final String unitStr = (p.isFluid() ? " L" : "") + unit.suffix;
         final String name = Hyb.fit(p.name() + (p.chance() < 0.999f ? " " + Math.round(p.chance() * 100) + "%" : ""), CardLayout.TEXT_W);
+        final int rateColor = p.wired() ? Hyb.INK : (p.output() ? Hyb.PRODUCT_INK : Hyb.SOURCE_INK);
 
         if (rightAlign) {
             final int rightEdge = rx + CardLayout.RAIL_W - CardLayout.ICON - CardLayout.ICON_X - 4;
             final int uw = Hyb.width(unitStr);
-            Hyb.textRight(unitStr, rightEdge, ry + 7, Hyb.MUTED);
-            Hyb.textRight(rateNum, rightEdge - uw - 2, ry + 6, Hyb.INK);
-            Hyb.textRight(name, rightEdge, ry + 21, Hyb.MUTED);
+            Hyb.textRight(unitStr, rightEdge, ry + 4, Hyb.MUTED);
+            Hyb.textRight(rateNum, rightEdge - uw - 2, ry + 3, rateColor);
+            Hyb.textRight(name, rightEdge, ry + 15, Hyb.MUTED);
         } else {
-            Hyb.text(rateNum, tx, ry + 6, Hyb.INK);
-            Hyb.text(unitStr, tx + Hyb.width(rateNum) + 2, ry + 7, Hyb.MUTED);
-            Hyb.text(name, tx, ry + 21, Hyb.MUTED);
+            Hyb.text(rateNum, tx, ry + 3, rateColor);
+            Hyb.text(unitStr, tx + Hyb.width(rateNum) + 2, ry + 4, Hyb.MUTED);
+            Hyb.text(name, tx, ry + 15, Hyb.MUTED);
+        }
+
+        // Inline [~] [Set] controls at bottom of unwired ports (1:1 with GTNH Planner)
+        if (!p.wired()) {
+            final int cy = ry + CardLayout.ROW - CardLayout.CTRL_H - 3;
+            final boolean hasTarget = p.targetRate() > 0;
+            final boolean editing = editor != null && editor.isEditingPort(m.node.id, p.index(), p.output());
+            Hyb.bevel(tx, cy, CardLayout.CTRL_KEY, CardLayout.CTRL_H, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO,
+                    hasTarget ? Hyb.GOLD : Hyb.KEY_EDGE, 1);
+            Hyb.textCentered(hasTarget ? "=" : "~", tx + CardLayout.CTRL_KEY / 2f, cy + 1,
+                    hasTarget ? Hyb.GOLD : Hyb.MUTED);
+
+            final int sbx = tx + CardLayout.CTRL_KEY + CardLayout.CTRL_GAP;
+            final String setLabel = editing
+                    ? editor.buffer() + "_"
+                    : (hasTarget ? Fmt.compact(p.targetRate() * unit.perSecond) : Lang.tr("planomega.port.set"));
+            Hyb.bevel(sbx, cy, CardLayout.CTRL_BOX, CardLayout.CTRL_H, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO,
+                    editing ? Hyb.GOLD : Hyb.KEY_EDGE, 1);
+            Hyb.textCentered(Hyb.fit(setLabel, CardLayout.CTRL_BOX - 4),
+                    sbx + CardLayout.CTRL_BOX / 2f, cy + 1,
+                    editing || hasTarget ? Hyb.GOLD : Hyb.MUTED);
         }
     }
 
@@ -206,19 +274,6 @@ public final class CardPaint {
             final int w = Hyb.width(label) + 10;
             Hyb.bevel(cx, cy, w, CardLayout.CHIP, Hyb.KEY, Hyb.KEY_HI, Hyb.KEY_LO, Hyb.KEY_EDGE, 1);
             Hyb.text(label, cx + 5, cy + 5, Hyb.SELECTION);
-        }
-    }
-
-    private static void drawFoot(final CardModel m, final CardLayout l, final int x, final int y) {
-        if (l.footY < 0) return;
-        final int fx = x + CardLayout.PAD;
-        final int fy = y + l.footY;
-        final int fw = CardLayout.W - CardLayout.PAD * 2;
-        Hyb.rect(fx, fy, fw, CardLayout.FOOT_H, Hyb.KEY_LO);
-        if (m.hasStall()) {
-            Hyb.text("STALLED: " + m.stall, fx + 4, fy + 4, Hyb.RED_INK);
-        } else if (m.pinned) {
-            Hyb.text(Lang.tr("planomega.card.pinned", m.node.machineConfig.getMachineCount()), fx + 4, fy + 4, Hyb.GOLD);
         }
     }
 

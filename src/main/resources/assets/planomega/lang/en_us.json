@@ -250,5 +250,13 @@
   "planomega.plan.delete": "Delete Plan",
   "planomega.plan.rename_title": "Rename Plan",
   "planomega.plan.copy_suffix": "Copy",
-  "planomega.card.cycle_pin": "Cycle Pin Rule"
+  "planomega.card.cycle_pin": "Cycle Pin Rule",
+  "planomega.port.input": "Input",
+  "planomega.port.output": "Output",
+  "planomega.port.consumed": "Consumed: %s",
+  "planomega.port.produced": "Produced: %s",
+  "planomega.port.set": "Set",
+  "planomega.port.tip_recipes": "R: Recipes (what makes it)",
+  "planomega.port.tip_uses": "U: Uses (what uses it)",
+  "planomega.port.tip_connect": "LMB: Connect  |  RMB: Disconnect"
 }

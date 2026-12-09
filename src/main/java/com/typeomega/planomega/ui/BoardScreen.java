@@ -12,6 +12,7 @@ import com.typeomega.planomega.data.flowchart.Node;
 import com.typeomega.planomega.integration.PendingRecipeQueue;
 import com.typeomega.planomega.layout.NewNodeSpot;
 import com.typeomega.planomega.ui.canvas.WireLayer;
+import com.typeomega.planomega.ui.card.CardFootPaint;
 import com.typeomega.planomega.ui.card.CardLayout;
 import com.typeomega.planomega.ui.card.CardModel;
 import com.typeomega.planomega.ui.card.CardPaint;
@@ -53,6 +54,7 @@ public final class BoardScreen extends Screen {
     private final PlanTabMenu planTabMenu = new PlanTabMenu();
     private final CardActionMenu cardActionMenu = new CardActionMenu();
     private final CardInteraction cardInteraction = new CardInteraction();
+    private final CardInlineEditor inlineEditor = new CardInlineEditor();
     private UUID forcedHoverNodeId;
     private boolean suppressAutoHover;
     private boolean pendingFitView;
@@ -152,6 +154,7 @@ public final class BoardScreen extends Screen {
 
             final float worldMouseX = (mouseX - (canvasX + canvasW / 2f + panX)) / zoom;
             final float worldMouseY = (mouseY - (canvasY + canvasH / 2f + panY)) / zoom;
+            cardInteraction.updatePortHover(session, worldMouseX, worldMouseY);
 
             wireLayer.draw(session, draggingId != null);
             cardInteraction.drawPendingWire(session, worldMouseX, worldMouseY);
@@ -179,7 +182,7 @@ public final class BoardScreen extends Screen {
                         && worldMouseY >= n.y
                         && worldMouseY < n.y + cl.height;
                 if (hov) hoveredNodeId = n.id;
-                CardPaint.draw(cm, cl, session.rateUnit(), sel, hov, session.isUnset(n.id), n.x, n.y);
+                CardPaint.draw(cm, cl, session.rateUnit(), sel, hov, session.isUnset(n.id), inlineEditor, n.x, n.y);
             }
 
             pose.popPose();
@@ -200,24 +203,32 @@ public final class BoardScreen extends Screen {
             planTabMenu.draw(session, width, height, mouseX, mouseY);
             cardActionMenu.draw(session, canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
 
-            // 5. Hover detail popup drawn in screen space (never breaks card row layout)
-            final UUID effectiveHover = forcedHoverNodeId != null
-                    ? forcedHoverNodeId
-                    : (suppressAutoHover ? null : hoveredNodeId);
-            if (effectiveHover != null && draggingId == null
-                    && !machineDropdown.isOpen() && !recipePicker.isOpen() && !cardActionMenu.isOpen()) {
-                final CardModel cm = session.cardModel(effectiveHover);
-                final Node hn = session.graph().nodes.get(effectiveHover);
-                if (cm != null) {
-                    int px = mouseX + 12;
-                    int py = mouseY + 12;
-                    if (forcedHoverNodeId != null && hn != null) {
-                        px = Math.round(canvasX + canvasW / 2f + panX + (hn.x + CardLayout.W + 8) * zoom);
-                        py = Math.round(canvasY + canvasH / 2f + panY + hn.y * zoom);
+            // 5. Port hover tooltip or Card hover detail popup drawn in screen space
+            final var hoveredPort = cardInteraction.hoveredPort();
+            if (hoveredPort != null && draggingId == null && !machineDropdown.isOpen()
+                    && !recipePicker.isOpen() && !cardActionMenu.isOpen()) {
+                final int px = Math.max(canvasX + 4, Math.min(width - 210, mouseX + 12));
+                final int py = Math.max(canvasY + 4, Math.min(height - 96, mouseY + 12));
+                CardFootPaint.drawPortTooltip(hoveredPort.view(), session.rateUnit(), px, py);
+            } else {
+                final UUID effectiveHover = forcedHoverNodeId != null
+                        ? forcedHoverNodeId
+                        : (suppressAutoHover ? null : hoveredNodeId);
+                if (effectiveHover != null && draggingId == null
+                        && !machineDropdown.isOpen() && !recipePicker.isOpen() && !cardActionMenu.isOpen()) {
+                    final CardModel cm = session.cardModel(effectiveHover);
+                    final Node hn = session.graph().nodes.get(effectiveHover);
+                    if (cm != null) {
+                        int px = mouseX + 12;
+                        int py = mouseY + 12;
+                        if (forcedHoverNodeId != null && hn != null) {
+                            px = Math.round(canvasX + canvasW / 2f + panX + (hn.x + CardLayout.W + 8) * zoom);
+                            py = Math.round(canvasY + canvasH / 2f + panY + hn.y * zoom);
+                        }
+                        px = Math.max(canvasX + 4, Math.min(width - 180, px));
+                        py = Math.max(canvasY + 4, Math.min(height - 90, py));
+                        CardPaint.drawHoverPopup(cm, px, py);
                     }
-                    px = Math.max(canvasX + 4, Math.min(width - 180, px));
-                    py = Math.max(canvasY + 4, Math.min(height - 90, py));
-                    CardPaint.drawHoverPopup(cm, px, py);
                 }
             }
             pose.popPose();
@@ -272,6 +283,9 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean mouseClicked(final double mx, final double my, final int button) {
+        if (inlineEditor.isEditing()) {
+            inlineEditor.commit(session);
+        }
         if (planTabMenu.isOpen() && planTabMenu.mouseClicked(session, mx, my)) return true;
         if (cardActionMenu.mouseClicked(mx, my)) return true;
         if (recipePicker.isOpen()) {
@@ -311,7 +325,10 @@ public final class BoardScreen extends Screen {
                         session, machineDropdown, cardActionMenu, n, lx, (int) mx, (int) my, button)) {
                     return true;
                 }
-                if (cardInteraction.handlePortClick(session, n, lx, ly, button)) {
+                if (cardInteraction.handleWellClick(session, inlineEditor, n, lx, ly, button)) {
+                    return true;
+                }
+                if (cardInteraction.handlePortClick(session, inlineEditor, n, lx, ly, button)) {
                     return true;
                 }
                 cardInteraction.clearWire();
@@ -416,11 +433,18 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+        if (inlineEditor.isEditing()) {
+            return inlineEditor.keyPressed(session, keyCode);
+        }
         if (planTabMenu.isOpen()) {
             return planTabMenu.keyPressed(session, keyCode);
         }
         if (recipePicker.isOpen()) {
             return recipePicker.keyPressed(keyCode, this::addRecipeFromPicker);
+        }
+        if ((keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U) && cardInteraction.hoveredPort() != null) {
+            recipePicker.open(cardInteraction.hoveredPort().view().name());
+            return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             if (cardActionMenu.isOpen() || machineDropdown.isOpen() || powerPicker.isOpen() || cardInteraction.isWiring()) {
@@ -448,6 +472,9 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean charTyped(final char codePoint, final int modifiers) {
+        if (inlineEditor.isEditing()) {
+            return inlineEditor.charTyped(codePoint);
+        }
         if (planTabMenu.isRenaming()) {
             return planTabMenu.charTyped(codePoint);
         }

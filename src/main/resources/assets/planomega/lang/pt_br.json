@@ -250,5 +250,13 @@
   "planomega.plan.delete": "Excluir Plano",
   "planomega.plan.rename_title": "Renomear Plano",
   "planomega.plan.copy_suffix": "Cópia",
-  "planomega.card.cycle_pin": "Alternar regra de fixação"
+  "planomega.card.cycle_pin": "Alternar regra de fixação",
+  "planomega.port.input": "Entrada",
+  "planomega.port.output": "Saída",
+  "planomega.port.consumed": "Consumido: %s",
+  "planomega.port.produced": "Produzido: %s",
+  "planomega.port.set": "Definir",
+  "planomega.port.tip_recipes": "R: Receitas (o que produz)",
+  "planomega.port.tip_uses": "U: Usos (o que consome)",
+  "planomega.port.tip_connect": "Clique esq.: Conectar  |  Clique dir.: Desconectar"
 }

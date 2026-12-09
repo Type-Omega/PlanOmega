@@ -250,5 +250,13 @@
   "planomega.plan.delete": "删除计划",
   "planomega.plan.rename_title": "重命名计划",
   "planomega.plan.copy_suffix": "副本",
-  "planomega.card.cycle_pin": "切换固定规则"
+  "planomega.card.cycle_pin": "切换固定规则",
+  "planomega.port.input": "输入",
+  "planomega.port.output": "输出",
+  "planomega.port.consumed": "消耗: %s",
+  "planomega.port.produced": "产出: %s",
+  "planomega.port.set": "设置",
+  "planomega.port.tip_recipes": "R: 配方（如何生产）",
+  "planomega.port.tip_uses": "U: 用途（用于何处）",
+  "planomega.port.tip_connect": "左键: 连接  |  右键: 断开"
 }

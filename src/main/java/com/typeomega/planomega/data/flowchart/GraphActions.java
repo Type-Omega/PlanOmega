@@ -47,6 +47,41 @@ public final class GraphActions {
         n.refresh();
     }
 
+    public static void setMachineCount(final Node n, final PinRule rule, final double count) {
+        PinRule.set(n, rule, count);
+        n.refresh();
+    }
+
+    public static void setPortTargetRate(
+            final Node n, final int portIndex, final boolean output, final double ratePerSecond) {
+        final var map = output ? n.targetOutputRates : n.targetInputRates;
+        if (Double.isFinite(ratePerSecond) && ratePerSecond > 0) {
+            map.put(portIndex, ratePerSecond);
+        } else {
+            map.remove(portIndex);
+        }
+    }
+
+    public static void togglePortTarget(
+            final Node n, final int portIndex, final boolean output, final double currentPerSecond) {
+        final var map = output ? n.targetOutputRates : n.targetInputRates;
+        if (map.containsKey(portIndex)) {
+            map.remove(portIndex);
+        } else {
+            map.put(portIndex, currentPerSecond > 0 ? currentPerSecond : 1.0);
+        }
+    }
+
+    public static double parsePositiveDouble(final String text) {
+        if (text == null || text.isBlank()) return -1.0;
+        try {
+            final double val = Double.parseDouble(text.trim().replace(',', '.'));
+            return Double.isFinite(val) && val > 0 ? val : -1.0;
+        } catch (final NumberFormatException ignored) {
+            return -1.0;
+        }
+    }
+
     public static void stepTier(final Node n, final String currentTier, final int dir) {
         final int idx = Math.max(0, Math.min(Tiers.NAMES.length - 1, Tiers.index(currentTier) + dir));
         // EN: Stepping voltage tier exits GTNA Large Steam mode so electric overclock resumes cleanly.
