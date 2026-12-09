@@ -244,5 +244,10 @@
   "planomega.toggle.on": "ON",
   "planomega.toggle.off": "OFF",
   "planomega.toast.recipe_not_found": "Could not resolve that recipe into Plan Omega.",
-  "planomega.picker.search_hint": "Type to search (@mod, machine, recipe)..."
+  "planomega.picker.search_hint": "Type to search (@mod, machine, recipe)...",
+  "planomega.plan.rename": "Rename Plan",
+  "planomega.plan.duplicate": "Duplicate Plan",
+  "planomega.plan.delete": "Delete Plan",
+  "planomega.plan.rename_title": "Rename Plan",
+  "planomega.plan.copy_suffix": "Copy"
 }

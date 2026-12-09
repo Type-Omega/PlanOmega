@@ -220,9 +220,39 @@ public final class BoardSession {
 
     public void newPlan() {
         final Plan plan = Plan.getInstance();
-        final Graph g = new Graph("Plan " + (plan.getGraphs().size() + 1));
+        final Graph g = new Graph(plan.nextDefaultName());
         plan.getGraphs().add(g);
         switchSlot(plan.getGraphs().size() - 1);
+        PlanAPI.save();
+    }
+
+    public void deletePlan(final int index) {
+        final Plan plan = Plan.getInstance();
+        if (!plan.deleteSlot(index)) return;
+        this.graph = Plan.getActiveGraph();
+        this.selected.clear();
+        this.seenSolveVersion = Long.MIN_VALUE;
+        this.seenGraphVersion = Long.MIN_VALUE;
+        this.result = null;
+        PlanAPI.save();
+        Sfx.CLICK.play();
+        tick();
+    }
+
+    public void renamePlan(final int index, final String name) {
+        final Plan plan = Plan.getInstance();
+        if (!plan.renameSlot(index, name)) return;
+        PlanAPI.save();
+        Sfx.CLICK.play();
+    }
+
+    public void duplicatePlan(final int index) {
+        final Plan plan = Plan.getInstance();
+        final String suffix = com.typeomega.planomega.util.Lang.tr("planomega.plan.copy_suffix");
+        final int newIdx = plan.duplicateSlot(index, suffix);
+        if (newIdx < 0) return;
+        switchSlot(newIdx);
+        PlanAPI.save();
     }
 
     public Node addRecipe(final RecipeRef ref, final int x, final int y) {

@@ -244,5 +244,10 @@
   "planomega.toggle.on": "LIGADO",
   "planomega.toggle.off": "DESLIGADO",
   "planomega.toast.recipe_not_found": "Não foi possível adicionar essa receita ao Plan Omega.",
-  "planomega.picker.search_hint": "Digite para buscar (@mod, máquina, receita)..."
+  "planomega.picker.search_hint": "Digite para buscar (@mod, máquina, receita)...",
+  "planomega.plan.rename": "Renomear Plano",
+  "planomega.plan.duplicate": "Duplicar Plano",
+  "planomega.plan.delete": "Excluir Plano",
+  "planomega.plan.rename_title": "Renomear Plano",
+  "planomega.plan.copy_suffix": "Cópia"
 }

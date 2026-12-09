@@ -5,7 +5,6 @@
 package com.typeomega.planomega.data.flowchart;
 
 import java.util.UUID;
-import org.apache.commons.lang3.StringUtils;
 
 public abstract class GraphData {
 
@@ -17,7 +16,12 @@ public abstract class GraphData {
 
     protected GraphData(final UUID id) {
         this.id = id;
-        this.header = StringUtils.capitalize(getType());
+        this.header = capitalize(getType());
+    }
+
+    private static String capitalize(final String s) {
+        if (s == null || s.isEmpty()) return "";
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     public UUID getId() {

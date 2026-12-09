@@ -30,6 +30,12 @@ public class Plan {
 
     private Plan() {}
 
+    public static Plan createForTest() {
+        final Plan p = new Plan();
+        p.graphs.add(new Graph("Plan 1"));
+        return p;
+    }
+
     public List<Graph> getGraphs() {
         return graphs;
     }
@@ -77,7 +83,18 @@ public class Plan {
     }
 
     public void removeSlot(final int index) {
-        if (graphs.size() <= 1 || index < 0 || index >= graphs.size()) return;
+        deleteSlot(index);
+    }
+
+    public boolean deleteSlot(final int index) {
+        if (index < 0 || index >= graphs.size()) return false;
+        final Graph removed = graphs.get(index);
+        histories.forget(removed);
+        if (graphs.size() == 1) {
+            graphs.set(0, new Graph("Plan 1"));
+            activeIndex = 0;
+            return true;
+        }
         if (index == activeIndex) {
             int next = mostRecentOpenExcept(index);
             if (next < 0) next = index == 0 ? 1 : 0;
@@ -85,6 +102,55 @@ public class Plan {
         }
         graphs.remove(index);
         if (activeIndex > index) activeIndex--;
+        if (activeIndex < 0 || activeIndex >= graphs.size()) activeIndex = 0;
+        graphs.get(activeIndex).setOpen(true);
+        return true;
+    }
+
+    public boolean renameSlot(final int index, final String rawName) {
+        if (index < 0 || index >= graphs.size() || rawName == null) return false;
+        final String trimmed = rawName.trim();
+        if (trimmed.isEmpty()) return false;
+        graphs.get(index).setName(trimmed);
+        return true;
+    }
+
+    public int duplicateSlot(final int index, final String copySuffix) {
+        if (index < 0 || index >= graphs.size()) return -1;
+        final Graph source = graphs.get(index);
+        final Graph copy = Serializer.decode(Serializer.encode(source));
+        copy.setName(uniqueCopyName(source.getName(), copySuffix));
+        copy.setOpen(true);
+        copy.setLastOpen(System.currentTimeMillis());
+        final int insertAt = index + 1;
+        graphs.add(insertAt, copy);
+        setActiveIndex(insertAt);
+        return insertAt;
+    }
+
+    public String nextDefaultName() {
+        for (int n = 1; ; n++) {
+            final String candidate = "Plan " + n;
+            if (!hasName(candidate)) return candidate;
+        }
+    }
+
+    public String uniqueCopyName(final String baseName, final String copySuffix) {
+        final String base = (baseName == null || baseName.isBlank()) ? "Plan" : baseName.trim();
+        final String suffix = (copySuffix == null || copySuffix.isBlank()) ? "Copy" : copySuffix.trim();
+        final String first = base + " (" + suffix + ")";
+        if (!hasName(first)) return first;
+        for (int n = 2; ; n++) {
+            final String candidate = base + " (" + suffix + " " + n + ")";
+            if (!hasName(candidate)) return candidate;
+        }
+    }
+
+    private boolean hasName(final String name) {
+        for (final Graph g : graphs) {
+            if (name.equalsIgnoreCase(g.getName())) return true;
+        }
+        return false;
     }
 
     private int mostRecentOpenExcept(final int index) {

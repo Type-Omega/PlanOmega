@@ -50,6 +50,7 @@ public final class BoardScreen extends Screen {
     private final MachineDropdown machineDropdown = new MachineDropdown();
     private final PowerPicker powerPicker = new PowerPicker();
     private final RecipePicker recipePicker = new RecipePicker();
+    private final PlanTabMenu planTabMenu = new PlanTabMenu();
     private UUID forcedHoverNodeId;
     private boolean suppressAutoHover;
     private boolean pendingFitView;
@@ -184,15 +185,16 @@ public final class BoardScreen extends Screen {
             // 3. Chrome: TopBar, OverviewRail, NoticeBar, Canvas buttons (drawn above 3D item icons at z=400)
             pose.pushPose();
             pose.translate(0, 0, 400);
-            topBar.draw(session, width, mouseX, mouseY);
+            topBar.draw(session, planTabMenu, width, mouseX, mouseY);
             rail.draw(session, TopBar.HEIGHT, height - TopBar.HEIGHT);
             noticeBar.draw(session, canvasX, width, height);
             drawCanvasButtons(mouseX, mouseY);
 
-            // 4. Machine dropdown, Power picker, or Recipe picker (if open)
+            // 4. Machine dropdown, Power picker, Recipe picker, or Plan tab menu (if open)
             machineDropdown.draw(session, canvasX, canvasY, canvasW, canvasH, zoom, panX, panY, mouseX, mouseY);
             powerPicker.draw(session, canvasX, canvasW, mouseX, mouseY);
             recipePicker.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
+            planTabMenu.draw(session, width, height, mouseX, mouseY);
 
             // 5. Hover detail popup drawn in screen space (never breaks card row layout)
             final UUID effectiveHover = forcedHoverNodeId != null
@@ -309,12 +311,13 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean mouseClicked(final double mx, final double my, final int button) {
+        if (planTabMenu.isOpen() && planTabMenu.mouseClicked(session, mx, my)) return true;
         if (recipePicker.isOpen()) {
             return recipePicker.mouseClicked(mx, my, button, this::addRecipeFromPicker);
         }
         if (powerPicker.mouseClicked(mx, my)) return true;
         if (machineDropdown.mouseClicked(mx, my)) return true;
-        if (topBar.mouseClicked(mx, my)) return true;
+        if (topBar.mouseClicked(mx, my, button)) return true;
         for (final CanvasButton cb : canvasButtons) {
             if (cb.contains(mx, my)) {
                 cb.action().run();
@@ -436,6 +439,9 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+        if (planTabMenu.isOpen()) {
+            return planTabMenu.keyPressed(session, keyCode);
+        }
         if (recipePicker.isOpen()) {
             return recipePicker.keyPressed(keyCode, this::addRecipeFromPicker);
         }
@@ -456,6 +462,9 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean charTyped(final char codePoint, final int modifiers) {
+        if (planTabMenu.isRenaming()) {
+            return planTabMenu.charTyped(codePoint);
+        }
         if (recipePicker.isOpen()) {
             return recipePicker.charTyped(codePoint);
         }

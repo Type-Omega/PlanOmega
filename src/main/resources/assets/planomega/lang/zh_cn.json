@@ -244,5 +244,10 @@
   "planomega.toggle.on": "开",
   "planomega.toggle.off": "关",
   "planomega.toast.recipe_not_found": "无法将该配方添加到 Plan Omega。",
-  "planomega.picker.search_hint": "输入搜索（@模组、机器、配方）..."
+  "planomega.picker.search_hint": "输入搜索（@模组、机器、配方）...",
+  "planomega.plan.rename": "重命名计划",
+  "planomega.plan.duplicate": "复制计划",
+  "planomega.plan.delete": "删除计划",
+  "planomega.plan.rename_title": "重命名计划",
+  "planomega.plan.copy_suffix": "副本"
 }
