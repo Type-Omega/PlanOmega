@@ -9,6 +9,7 @@ import com.typeomega.planomega.recipe.RecipeIndex.RecipeMeta;
 import com.typeomega.planomega.recipe.RecipeIndex.ResourceEntry;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 final class RecipeBrowserAndIndexTest {
@@ -81,5 +82,23 @@ final class RecipeBrowserAndIndexTest {
         assertEquals("item:unknown:foo", idx.resourceName("item:unknown:foo"));
         assertEquals(1, idx.filterRecipes(List.of(), MatchMode.ANY, List.of("fluid:gtceu:polyethylene"), MatchMode.ONLY, null, null).size());
         assertEquals(0, idx.filterRecipes(List.of(), MatchMode.ANY, List.of("fluid:gtceu:polyethylene", "item:gtceu:cell"), MatchMode.ALL, null, null).size());
+    }
+
+    @Test
+    void equivalentKeysAndPreferredModRankMatchAcrossMods() {
+        assertEquals(0, RecipeIndex.preferredModRank("gtceu"));
+        assertEquals(1, RecipeIndex.preferredModRank("minecraft"));
+        assertEquals(2, RecipeIndex.preferredModRank("gtna"));
+        assertEquals(3, RecipeIndex.preferredModRank("ad_astra"));
+
+        final RecipeRef rGt = new RecipeRef("gtceu:centrifuge_air", "gtceu:centrifuge", "Centrifuge");
+        final RecipeIndex idx = RecipeIndex.withMeta(
+                List.of(new RecipeMeta(rGt, List.of("fluid:gtceu:air"), List.of("fluid:gtceu:oxygen"), 80, 30L, "LV")),
+                List.of(new ResourceEntry("fluid:gtceu:oxygen", "Oxygen", "gtceu", true)),
+                Map.of("fluid:ad_astra:oxygen", Set.of("fluid:gtceu:oxygen"),
+                        "fluid:gtceu:oxygen", Set.of("fluid:ad_astra:oxygen")));
+
+        assertEquals(1, idx.findProducers("fluid:ad_astra:oxygen").size());
+        assertEquals(1, idx.findProducers("fluid:gtceu:oxygen").size());
     }
 }

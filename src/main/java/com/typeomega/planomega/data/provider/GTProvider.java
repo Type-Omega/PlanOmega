@@ -27,12 +27,16 @@ import com.typeomega.planomega.data.flowchart.Node;
 import com.typeomega.planomega.data.flowchart.Port;
 import com.typeomega.planomega.data.properties.PropertyProvider;
 import com.typeomega.planomega.data.properties.RecipeProperty;
+import com.typeomega.planomega.recipe.RecipeIndex;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -124,13 +128,26 @@ public final class GTProvider implements PropertyProvider {
                 continue;
             }
             final ItemStack[] stacks = ing.getItems();
-            if (stacks.length == 0 || stacks[0].isEmpty()) continue;
-            final ItemStack copy = stacks[0].copy();
-            if (ing instanceof final SizedIngredient sized) {
-                copy.setCount(Math.max(1, sized.getAmount()));
+            if (stacks.length == 0) continue;
+            ItemStack best = ItemStack.EMPTY;
+            int bestRank = Integer.MAX_VALUE;
+            final List<ItemStack> alts = new ArrayList<>(stacks.length);
+            for (final ItemStack st : stacks) {
+                if (st.isEmpty()) continue;
+                final ItemStack c = st.copy();
+                if (ing instanceof final SizedIngredient sized) c.setCount(Math.max(1, sized.getAmount()));
+                alts.add(c);
+                final ResourceLocation id = ForgeRegistries.ITEMS.getKey(st.getItem());
+                final int rank = RecipeIndex.preferredModRank(id != null ? id.getNamespace() : null);
+                if (best.isEmpty() || rank < bestRank) {
+                    best = c;
+                    bestRank = rank;
+                }
             }
+            if (best.isEmpty()) continue;
             final float chance = content.maxChance > 0 ? (float) content.chance / content.maxChance : 1.0f;
-            final Port<ItemStack> port = new Port<>(RecipePropertyAPI.ITEM, copy, chance);
+            final Port<ItemStack> port = new Port<>(RecipePropertyAPI.ITEM, best, chance);
+            if (alts.size() > 1) port.setAlternatives(alts);
             (input ? node.inputs : node.outputs).add(port);
         }
     }
@@ -139,11 +156,26 @@ public final class GTProvider implements PropertyProvider {
         for (final Content content : contents) {
             if (!(content.content instanceof final FluidIngredient fluidIng)) continue;
             final FluidStack[] stacks = fluidIng.getStacks();
-            if (stacks.length == 0 || stacks[0].isEmpty()) continue;
-            final FluidStack copy = stacks[0].copy();
-            copy.setAmount(Math.max(1, fluidIng.getAmount()));
+            if (stacks.length == 0) continue;
+            FluidStack best = FluidStack.EMPTY;
+            int bestRank = Integer.MAX_VALUE;
+            final List<FluidStack> alts = new ArrayList<>(stacks.length);
+            for (final FluidStack st : stacks) {
+                if (st.isEmpty()) continue;
+                final FluidStack c = st.copy();
+                c.setAmount(Math.max(1, fluidIng.getAmount()));
+                alts.add(c);
+                final ResourceLocation id = ForgeRegistries.FLUIDS.getKey(st.getFluid());
+                final int rank = RecipeIndex.preferredModRank(id != null ? id.getNamespace() : null);
+                if (best.isEmpty() || rank < bestRank) {
+                    best = c;
+                    bestRank = rank;
+                }
+            }
+            if (best.isEmpty()) continue;
             final float chance = content.maxChance > 0 ? (float) content.chance / content.maxChance : 1.0f;
-            final Port<FluidStack> port = new Port<>(RecipePropertyAPI.FLUID, copy, chance);
+            final Port<FluidStack> port = new Port<>(RecipePropertyAPI.FLUID, best, chance);
+            if (alts.size() > 1) port.setAlternatives(alts);
             (input ? node.inputs : node.outputs).add(port);
         }
     }

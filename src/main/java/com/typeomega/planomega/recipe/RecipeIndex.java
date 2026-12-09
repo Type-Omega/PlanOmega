@@ -39,15 +39,17 @@ public final class RecipeIndex {
     private final List<RecipeMeta> metas;
     private final List<ResourceEntry> resources;
     private final Map<String, ResourceEntry> resourceByKey;
+    private final Map<String, Set<String>> equivalentKeys;
 
     public RecipeIndex(final List<RecipeRef> refs) {
-        this(refs, buildDefaultMetas(refs), List.of());
+        this(refs, buildDefaultMetas(refs), List.of(), Map.of());
     }
 
     private RecipeIndex(
             final List<RecipeRef> refs,
             final List<RecipeMeta> metas,
-            final List<ResourceEntry> resources) {
+            final List<ResourceEntry> resources,
+            final Map<String, Set<String>> equivalentKeys) {
         this.all = List.copyOf(refs);
         final Map<String, RecipeRef> idMap = new LinkedHashMap<>();
         final Map<String, List<RecipeRef>> typeMap = new LinkedHashMap<>();
@@ -64,12 +66,27 @@ public final class RecipeIndex {
             rMap.putIfAbsent(re.key(), re);
         }
         this.resourceByKey = Collections.unmodifiableMap(rMap);
+        this.equivalentKeys = equivalentKeys == null ? Map.of() : Collections.unmodifiableMap(equivalentKeys);
     }
 
     public static RecipeIndex withMeta(final List<RecipeMeta> metas, final List<ResourceEntry> resources) {
+        return withMeta(metas, resources, Map.of());
+    }
+
+    public static RecipeIndex withMeta(
+            final List<RecipeMeta> metas,
+            final List<ResourceEntry> resources,
+            final Map<String, Set<String>> equivalentKeys) {
         final List<RecipeRef> refs = new ArrayList<>(metas.size());
         for (final RecipeMeta m : metas) refs.add(m.ref());
-        return new RecipeIndex(refs, metas, resources);
+        return new RecipeIndex(refs, metas, resources, equivalentKeys);
+    }
+
+    public static int preferredModRank(@Nullable final String namespace) {
+        if ("gtceu".equals(namespace)) return 0;
+        if ("minecraft".equals(namespace)) return 1;
+        if ("gtna".equals(namespace)) return 2;
+        return 3;
     }
 
     private static List<RecipeMeta> buildDefaultMetas(final List<RecipeRef> refs) {
@@ -196,7 +213,7 @@ public final class RecipeIndex {
         return sb.toString();
     }
 
-    private static boolean matchesKeySet(
+    private boolean matchesKeySet(
             final List<String> actual, final List<String> required, final MatchMode mode) {
         if (required == null || required.isEmpty()) return true;
         if (actual.isEmpty()) return false;
@@ -204,13 +221,37 @@ public final class RecipeIndex {
         return switch (mode) {
             case ANY -> {
                 for (final String k : required) {
-                    if (actualSet.contains(k)) yield true;
+                    if (containsOrEquivalent(actualSet, k)) yield true;
                 }
                 yield false;
             }
-            case ALL -> actualSet.containsAll(required);
-            case ONLY -> actualSet.containsAll(required) && required.containsAll(actualSet);
+            case ALL -> {
+                for (final String k : required) {
+                    if (!containsOrEquivalent(actualSet, k)) yield false;
+                }
+                yield true;
+            }
+            case ONLY -> {
+                for (final String k : required) {
+                    if (!containsOrEquivalent(actualSet, k)) yield false;
+                }
+                final Set<String> reqSet = new LinkedHashSet<>(required);
+                for (final String a : actualSet) {
+                    if (!containsOrEquivalent(reqSet, a)) yield false;
+                }
+                yield true;
+            }
         };
+    }
+
+    private boolean containsOrEquivalent(final Set<String> set, final String key) {
+        if (set.contains(key)) return true;
+        final Set<String> eqs = equivalentKeys.get(key);
+        if (eqs == null || eqs.isEmpty()) return false;
+        for (final String eq : eqs) {
+            if (set.contains(eq)) return true;
+        }
+        return false;
     }
 
     public static Map<String, List<RecipeMeta>> groupByMachine(final List<RecipeMeta> list) {

@@ -14,8 +14,10 @@ import com.typeomega.planomega.data.provider.GTProvider;
 import com.typeomega.planomega.machines.web.Tiers;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -60,14 +62,15 @@ public final class RecipeCatalog {
         }
         final List<RecipeIndex.RecipeMeta> metas = new ArrayList<>();
         final Map<String, RecipeIndex.ResourceEntry> resourceMap = new LinkedHashMap<>();
+        final Map<String, Set<String>> equivalentKeys = new LinkedHashMap<>();
         for (final Recipe<?> recipe : manager.getRecipes()) {
             final RecipeRef ref = fromRecipe(recipe);
             if (ref == null) continue;
-            metas.add(extractMeta(ref, recipe, resourceMap));
+            metas.add(extractMeta(ref, recipe, resourceMap, equivalentKeys));
         }
         final List<RecipeIndex.ResourceEntry> resList = new ArrayList<>(resourceMap.values());
         resList.sort((a, b) -> a.displayName().compareToIgnoreCase(b.displayName()));
-        instance = new RecipeCatalog(RecipeIndex.withMeta(metas, resList));
+        instance = new RecipeCatalog(RecipeIndex.withMeta(metas, resList, equivalentKeys));
         com.typeomega.planomega.power.PowerData.rebuildFromCatalog();
         com.typeomega.planomega.power.PowerRegistry.rebuild();
     }
@@ -75,7 +78,8 @@ public final class RecipeCatalog {
     private static RecipeIndex.RecipeMeta extractMeta(
             final RecipeRef ref,
             final Recipe<?> recipe,
-            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap,
+            final Map<String, Set<String>> equivalentKeys) {
         final List<String> inKeys = new ArrayList<>();
         final List<String> outKeys = new ArrayList<>();
         int duration = 20;
@@ -83,16 +87,13 @@ public final class RecipeCatalog {
         if (recipe instanceof final GTRecipe gt) {
             duration = Math.max(1, gt.duration);
             eut = extractEut(gt);
-            collectGtItems(gt.getInputContents(ItemRecipeCapability.CAP), inKeys, resourceMap);
-            collectGtFluids(gt.getInputContents(FluidRecipeCapability.CAP), inKeys, resourceMap);
-            collectGtItems(gt.getOutputContents(ItemRecipeCapability.CAP), outKeys, resourceMap);
-            collectGtFluids(gt.getOutputContents(FluidRecipeCapability.CAP), outKeys, resourceMap);
+            collectGtItems(gt.getInputContents(ItemRecipeCapability.CAP), inKeys, resourceMap, equivalentKeys);
+            collectGtFluids(gt.getInputContents(FluidRecipeCapability.CAP), inKeys, resourceMap, equivalentKeys);
+            collectGtItems(gt.getOutputContents(ItemRecipeCapability.CAP), outKeys, resourceMap, equivalentKeys);
+            collectGtFluids(gt.getOutputContents(FluidRecipeCapability.CAP), outKeys, resourceMap, equivalentKeys);
         } else {
             for (final Ingredient ing : recipe.getIngredients()) {
-                final ItemStack[] stacks = ing.getItems();
-                if (stacks.length > 0 && !stacks[0].isEmpty()) {
-                    recordItem(stacks[0], inKeys, resourceMap);
-                }
+                recordIngredient(ing.getItems(), inKeys, resourceMap, equivalentKeys);
             }
             try {
                 final var mc = Minecraft.getInstance();
@@ -122,31 +123,79 @@ public final class RecipeCatalog {
     private static void collectGtItems(
             final List<Content> contents,
             final List<String> keys,
-            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap,
+            final Map<String, Set<String>> equivalentKeys) {
         for (final Content c : contents) {
             if (c.content instanceof final Ingredient ing) {
-                final ItemStack[] stacks = ing.getItems();
-                if (stacks.length > 0 && !stacks[0].isEmpty()) recordItem(stacks[0], keys, resourceMap);
+                recordIngredient(ing.getItems(), keys, resourceMap, equivalentKeys);
             }
         }
+    }
+
+    private static void recordIngredient(
+            final ItemStack[] stacks,
+            final List<String> keys,
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap,
+            final Map<String, Set<String>> equivalentKeys) {
+        if (stacks.length == 0) return;
+        String bestKey = null;
+        int bestRank = Integer.MAX_VALUE;
+        final List<String> group = new ArrayList<>(stacks.length);
+        for (final ItemStack st : stacks) {
+            if (st.isEmpty()) continue;
+            final ResourceLocation id = ForgeRegistries.ITEMS.getKey(st.getItem());
+            if (id == null) continue;
+            final String key = "item:" + id;
+            group.add(key);
+            resourceMap.putIfAbsent(key, new RecipeIndex.ResourceEntry(
+                    key, st.getHoverName().getString(), id.getNamespace(), false));
+            final int rank = RecipeIndex.preferredModRank(id.getNamespace());
+            if (bestKey == null || rank < bestRank) {
+                bestKey = key;
+                bestRank = rank;
+            }
+        }
+        if (bestKey != null) keys.add(bestKey);
+        linkEquivalents(group, equivalentKeys);
     }
 
     private static void collectGtFluids(
             final List<Content> contents,
             final List<String> keys,
-            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap,
+            final Map<String, Set<String>> equivalentKeys) {
         for (final Content c : contents) {
             if (c.content instanceof final FluidIngredient fi) {
                 final var stacks = fi.getStacks();
-                if (stacks.length > 0 && !stacks[0].isEmpty()) {
-                    final ResourceLocation id = ForgeRegistries.FLUIDS.getKey(stacks[0].getFluid());
-                    if (id != null) {
-                        final String key = "fluid:" + id;
-                        keys.add(key);
-                        resourceMap.putIfAbsent(key, new RecipeIndex.ResourceEntry(
-                                key, stacks[0].getDisplayName().getString(), id.getNamespace(), true));
+                String bestKey = null;
+                int bestRank = Integer.MAX_VALUE;
+                final List<String> group = new ArrayList<>(stacks.length);
+                for (final var fs : stacks) {
+                    if (fs.isEmpty()) continue;
+                    final ResourceLocation id = ForgeRegistries.FLUIDS.getKey(fs.getFluid());
+                    if (id == null) continue;
+                    final String key = "fluid:" + id;
+                    group.add(key);
+                    resourceMap.putIfAbsent(key, new RecipeIndex.ResourceEntry(
+                            key, fs.getDisplayName().getString(), id.getNamespace(), true));
+                    final int rank = RecipeIndex.preferredModRank(id.getNamespace());
+                    if (bestKey == null || rank < bestRank) {
+                        bestKey = key;
+                        bestRank = rank;
                     }
                 }
+                if (bestKey != null) keys.add(bestKey);
+                linkEquivalents(group, equivalentKeys);
+            }
+        }
+    }
+
+    private static void linkEquivalents(final List<String> group, final Map<String, Set<String>> eqMap) {
+        if (group.size() <= 1) return;
+        for (final String a : group) {
+            final Set<String> set = eqMap.computeIfAbsent(a, k -> new LinkedHashSet<>());
+            for (final String b : group) {
+                if (!a.equals(b)) set.add(b);
             }
         }
     }

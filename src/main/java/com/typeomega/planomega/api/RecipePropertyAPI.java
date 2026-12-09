@@ -65,7 +65,7 @@ public final class RecipePropertyAPI {
                     })
                     .amountExtractor(FluidStack::getAmount)
                     .amountUpdater(FluidStack::setAmount)
-                    .connectionChecker(FluidStack::isFluidEqual)
+                    .connectionChecker(RecipePropertyAPI::fluidsMatch)
                     .hashCodeExtractor(fs -> fs.isEmpty() ? 0 : fs.getFluid().hashCode())
                     .keyExtractor(RecipePropertyAPI::fluidKey)
                     .copier(FluidStack::copy)
@@ -99,6 +99,14 @@ public final class RecipePropertyAPI {
         if (fs == null || fs.isEmpty()) return "fluid:empty";
         final ResourceLocation id = ForgeRegistries.FLUIDS.getKey(fs.getFluid());
         return "fluid:" + (id != null ? id.toString() : "unknown");
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean fluidsMatch(final FluidStack a, final FluidStack b) {
+        if (a.isEmpty() || b.isEmpty()) return false;
+        if (a.isFluidEqual(b)) return true;
+        return a.getFluid().builtInRegistryHolder().tags()
+                .anyMatch(tag -> b.getFluid().builtInRegistryHolder().is(tag));
     }
 
     private static boolean itemsMatch(final ItemStack a, final ItemStack b) {
