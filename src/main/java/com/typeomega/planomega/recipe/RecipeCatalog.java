@@ -1,12 +1,21 @@
 package com.typeomega.planomega.recipe;
 
+import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
+import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
+import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
+import com.gregtechceu.gtceu.api.recipe.content.Content;
+import com.gregtechceu.gtceu.api.recipe.ingredient.EnergyStack;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.typeomega.planomega.api.RecipePropertyAPI;
 import com.typeomega.planomega.data.RecipeRef;
 import com.typeomega.planomega.data.provider.DefaultProvider;
 import com.typeomega.planomega.data.provider.GTProvider;
+import com.typeomega.planomega.machines.web.Tiers;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -22,20 +31,20 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class RecipeCatalog {
 
-    private static volatile RecipeCatalog instance = new RecipeCatalog(List.of());
+    private static volatile RecipeCatalog instance = new RecipeCatalog(new RecipeIndex(List.of()));
 
     private final RecipeIndex index;
 
-    private RecipeCatalog(final List<RecipeRef> refs) {
-        this.index = new RecipeIndex(refs);
+    private RecipeCatalog(final RecipeIndex index) {
+        this.index = index;
     }
 
     public static RecipeCatalog of(final List<RecipeRef> refs) {
-        return new RecipeCatalog(refs);
+        return new RecipeCatalog(new RecipeIndex(refs));
     }
 
     public static void setForTest(final RecipeCatalog catalog) {
-        instance = catalog != null ? catalog : new RecipeCatalog(List.of());
+        instance = catalog != null ? catalog : new RecipeCatalog(new RecipeIndex(List.of()));
     }
 
     public static RecipeCatalog get() {
@@ -46,17 +55,112 @@ public final class RecipeCatalog {
         DefaultProvider.INSTANCE.register();
         GTProvider.INSTANCE.register();
         if (manager == null) {
-            instance = new RecipeCatalog(List.of());
+            instance = new RecipeCatalog(new RecipeIndex(List.of()));
             return;
         }
-        final List<RecipeRef> refs = new ArrayList<>();
+        final List<RecipeIndex.RecipeMeta> metas = new ArrayList<>();
+        final Map<String, RecipeIndex.ResourceEntry> resourceMap = new LinkedHashMap<>();
         for (final Recipe<?> recipe : manager.getRecipes()) {
             final RecipeRef ref = fromRecipe(recipe);
-            if (ref != null) refs.add(ref);
+            if (ref == null) continue;
+            metas.add(extractMeta(ref, recipe, resourceMap));
         }
-        instance = new RecipeCatalog(refs);
+        final List<RecipeIndex.ResourceEntry> resList = new ArrayList<>(resourceMap.values());
+        resList.sort((a, b) -> a.displayName().compareToIgnoreCase(b.displayName()));
+        instance = new RecipeCatalog(RecipeIndex.withMeta(metas, resList));
         com.typeomega.planomega.power.PowerData.rebuildFromCatalog();
         com.typeomega.planomega.power.PowerRegistry.rebuild();
+    }
+
+    private static RecipeIndex.RecipeMeta extractMeta(
+            final RecipeRef ref,
+            final Recipe<?> recipe,
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+        final List<String> inKeys = new ArrayList<>();
+        final List<String> outKeys = new ArrayList<>();
+        int duration = 20;
+        long eut = 0L;
+        if (recipe instanceof final GTRecipe gt) {
+            duration = Math.max(1, gt.duration);
+            eut = extractEut(gt);
+            collectGtItems(gt.getInputContents(ItemRecipeCapability.CAP), inKeys, resourceMap);
+            collectGtFluids(gt.getInputContents(FluidRecipeCapability.CAP), inKeys, resourceMap);
+            collectGtItems(gt.getOutputContents(ItemRecipeCapability.CAP), outKeys, resourceMap);
+            collectGtFluids(gt.getOutputContents(FluidRecipeCapability.CAP), outKeys, resourceMap);
+        } else {
+            for (final Ingredient ing : recipe.getIngredients()) {
+                final ItemStack[] stacks = ing.getItems();
+                if (stacks.length > 0 && !stacks[0].isEmpty()) {
+                    recordItem(stacks[0], inKeys, resourceMap);
+                }
+            }
+            try {
+                final var mc = Minecraft.getInstance();
+                if (mc.level != null) {
+                    final ItemStack out = recipe.getResultItem(mc.level.registryAccess());
+                    if (!out.isEmpty()) recordItem(out, outKeys, resourceMap);
+                }
+            } catch (final Throwable ignored) {}
+        }
+        return new RecipeIndex.RecipeMeta(ref, inKeys, outKeys, duration, eut, Tiers.forEuT(eut));
+    }
+
+    private static long extractEut(final GTRecipe gt) {
+        long total = 0L;
+        for (final Content c : gt.getTickInputContents(EURecipeCapability.CAP)) {
+            if (c.content instanceof final EnergyStack es) total += Math.abs(es.voltage() * es.amperage());
+            else if (c.content instanceof final Number n) total += Math.abs(n.longValue());
+        }
+        if (total > 0) return total;
+        for (final Content c : gt.getTickOutputContents(EURecipeCapability.CAP)) {
+            if (c.content instanceof final EnergyStack es) total += Math.abs(es.voltage() * es.amperage());
+            else if (c.content instanceof final Number n) total += Math.abs(n.longValue());
+        }
+        return total;
+    }
+
+    private static void collectGtItems(
+            final List<Content> contents,
+            final List<String> keys,
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+        for (final Content c : contents) {
+            if (c.content instanceof final Ingredient ing) {
+                final ItemStack[] stacks = ing.getItems();
+                if (stacks.length > 0 && !stacks[0].isEmpty()) recordItem(stacks[0], keys, resourceMap);
+            }
+        }
+    }
+
+    private static void collectGtFluids(
+            final List<Content> contents,
+            final List<String> keys,
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+        for (final Content c : contents) {
+            if (c.content instanceof final FluidIngredient fi) {
+                final var stacks = fi.getStacks();
+                if (stacks.length > 0 && !stacks[0].isEmpty()) {
+                    final ResourceLocation id = ForgeRegistries.FLUIDS.getKey(stacks[0].getFluid());
+                    if (id != null) {
+                        final String key = "fluid:" + id;
+                        keys.add(key);
+                        resourceMap.putIfAbsent(key, new RecipeIndex.ResourceEntry(
+                                key, stacks[0].getDisplayName().getString(), id.getNamespace(), true));
+                    }
+                }
+            }
+        }
+    }
+
+    private static void recordItem(
+            final ItemStack stack,
+            final List<String> keys,
+            final Map<String, RecipeIndex.ResourceEntry> resourceMap) {
+        final ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (id == null) return;
+        final String key = "item:" + id;
+        keys.add(key);
+        resourceMap.putIfAbsent(key, new RecipeIndex.ResourceEntry(
+                key, stack.getHoverName().getString(), id.getNamespace(), false));
     }
 
     @Nullable
@@ -109,6 +213,10 @@ public final class RecipeCatalog {
     @Nullable
     public RecipeRef findById(@Nullable final String recipeId) {
         return index.findById(recipeId);
+    }
+
+    public RecipeIndex index() {
+        return index;
     }
 
     public List<RecipeRef> search(@Nullable final String query, final int limit) {

@@ -4,22 +4,50 @@ import com.typeomega.planomega.data.RecipeRef;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Pure-Java searchable index of {@link RecipeRef}s (ID normalization, lookup, and {@code @mod} search).
+ * Pure-Java searchable index of {@link RecipeRef}s, {@link RecipeMeta}, and {@link ResourceEntry}s.
  */
 public final class RecipeIndex {
+
+    public enum MatchMode {
+        ANY,
+        ALL,
+        ONLY
+    }
+
+    public record ResourceEntry(String key, String displayName, String modId, boolean fluid) {}
+
+    public record RecipeMeta(
+            RecipeRef ref,
+            List<String> inputKeys,
+            List<String> outputKeys,
+            int durationTicks,
+            long euPerTick,
+            String tier) {}
 
     private final List<RecipeRef> all;
     private final Map<String, RecipeRef> byId;
     private final Map<String, List<RecipeRef>> byType;
+    private final List<RecipeMeta> metas;
+    private final List<ResourceEntry> resources;
+    private final Map<String, ResourceEntry> resourceByKey;
 
     public RecipeIndex(final List<RecipeRef> refs) {
+        this(refs, buildDefaultMetas(refs), List.of());
+    }
+
+    private RecipeIndex(
+            final List<RecipeRef> refs,
+            final List<RecipeMeta> metas,
+            final List<ResourceEntry> resources) {
         this.all = List.copyOf(refs);
         final Map<String, RecipeRef> idMap = new LinkedHashMap<>();
         final Map<String, List<RecipeRef>> typeMap = new LinkedHashMap<>();
@@ -29,6 +57,27 @@ public final class RecipeIndex {
         }
         this.byId = Collections.unmodifiableMap(idMap);
         this.byType = Collections.unmodifiableMap(typeMap);
+        this.metas = List.copyOf(metas);
+        this.resources = List.copyOf(resources);
+        final Map<String, ResourceEntry> rMap = new LinkedHashMap<>();
+        for (final ResourceEntry re : this.resources) {
+            rMap.putIfAbsent(re.key(), re);
+        }
+        this.resourceByKey = Collections.unmodifiableMap(rMap);
+    }
+
+    public static RecipeIndex withMeta(final List<RecipeMeta> metas, final List<ResourceEntry> resources) {
+        final List<RecipeRef> refs = new ArrayList<>(metas.size());
+        for (final RecipeMeta m : metas) refs.add(m.ref());
+        return new RecipeIndex(refs, metas, resources);
+    }
+
+    private static List<RecipeMeta> buildDefaultMetas(final List<RecipeRef> refs) {
+        final List<RecipeMeta> out = new ArrayList<>(refs.size());
+        for (final RecipeRef ref : refs) {
+            out.add(new RecipeMeta(ref, List.of(), List.of(), 20, 0L, "ULV"));
+        }
+        return out;
     }
 
     // EN: EMI/JEMI wraps JEI recipe IDs as "jei:/namespace/path"; normalize back to "namespace:path".
@@ -64,6 +113,126 @@ public final class RecipeIndex {
 
     public List<RecipeRef> all() {
         return all;
+    }
+
+    public List<RecipeMeta> metas() {
+        return metas;
+    }
+
+    public List<ResourceEntry> resources() {
+        return resources;
+    }
+
+    public String resourceName(final String key) {
+        final ResourceEntry re = resourceByKey.get(key);
+        return re != null ? re.displayName() : key;
+    }
+
+    public List<ResourceEntry> searchResources(@Nullable final String query) {
+        if (query == null || query.isBlank()) return resources;
+        final String[] tokens = query.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        final List<ResourceEntry> out = new ArrayList<>();
+        for (final ResourceEntry re : resources) {
+            final String name = re.displayName().toLowerCase(Locale.ROOT);
+            final String key = re.key().toLowerCase(Locale.ROOT);
+            final String mod = re.modId().toLowerCase(Locale.ROOT);
+            boolean ok = true;
+            for (final String tok : tokens) {
+                if (tok.isEmpty()) continue;
+                if (tok.startsWith("@")) {
+                    final String m = tok.substring(1);
+                    if (!m.isEmpty() && !mod.contains(m)) {
+                        ok = false;
+                        break;
+                    }
+                } else if (!name.contains(tok) && !key.contains(tok)) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) out.add(re);
+        }
+        return out;
+    }
+
+    public List<RecipeMeta> findProducers(final String resourceKey) {
+        return filterRecipes(List.of(), MatchMode.ANY, List.of(resourceKey), MatchMode.ANY, null, null);
+    }
+
+    public List<RecipeMeta> findConsumers(final String resourceKey) {
+        return filterRecipes(List.of(resourceKey), MatchMode.ANY, List.of(), MatchMode.ANY, null, null);
+    }
+
+    public List<RecipeMeta> filterRecipes(
+            final List<String> takesKeys,
+            final MatchMode takesMode,
+            final List<String> makesKeys,
+            final MatchMode makesMode,
+            @Nullable final String tierFilter,
+            @Nullable final String query) {
+        final String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        final String[] tokens = q.isEmpty() ? new String[0] : q.split("\\s+");
+        final List<RecipeMeta> out = new ArrayList<>();
+        for (final RecipeMeta meta : metas) {
+            if (tierFilter != null && !tierFilter.isEmpty() && !tierFilter.equalsIgnoreCase(meta.tier())) {
+                continue;
+            }
+            if (!matchesKeySet(meta.inputKeys(), takesKeys, takesMode)) continue;
+            if (!matchesKeySet(meta.outputKeys(), makesKeys, makesMode)) continue;
+            if (tokens.length > 0 && !matchesTokens(meta.ref(), tokens, r -> ioDisplayText(meta))) continue;
+            out.add(meta);
+        }
+        return out;
+    }
+
+    private String ioDisplayText(final RecipeMeta meta) {
+        final StringBuilder sb = new StringBuilder();
+        for (final String k : meta.inputKeys()) {
+            sb.append(resourceName(k)).append(' ').append(k).append(' ');
+        }
+        for (final String k : meta.outputKeys()) {
+            sb.append(resourceName(k)).append(' ').append(k).append(' ');
+        }
+        return sb.toString();
+    }
+
+    private static boolean matchesKeySet(
+            final List<String> actual, final List<String> required, final MatchMode mode) {
+        if (required == null || required.isEmpty()) return true;
+        if (actual.isEmpty()) return false;
+        final Set<String> actualSet = new LinkedHashSet<>(actual);
+        return switch (mode) {
+            case ANY -> {
+                for (final String k : required) {
+                    if (actualSet.contains(k)) yield true;
+                }
+                yield false;
+            }
+            case ALL -> actualSet.containsAll(required);
+            case ONLY -> actualSet.containsAll(required) && required.containsAll(actualSet);
+        };
+    }
+
+    public static Map<String, List<RecipeMeta>> groupByMachine(final List<RecipeMeta> list) {
+        final Map<String, List<RecipeMeta>> grouped = new LinkedHashMap<>();
+        for (final RecipeMeta m : list) {
+            grouped.computeIfAbsent(m.ref().recipeTypeId(), k -> new ArrayList<>()).add(m);
+        }
+        return grouped;
+    }
+
+    public static int pageCount(final int totalItems, final int pageSize) {
+        if (totalItems <= 0 || pageSize <= 0) return 1;
+        return (totalItems + pageSize - 1) / pageSize;
+    }
+
+    public static <T> List<T> pageSlice(final List<T> list, final int page, final int pageSize) {
+        if (list.isEmpty() || pageSize <= 0) return List.of();
+        final int pages = pageCount(list.size(), pageSize);
+        final int clamped = Math.max(0, Math.min(pages - 1, page));
+        final int from = clamped * pageSize;
+        final int to = Math.min(list.size(), from + pageSize);
+        return list.subList(from, to);
     }
 
     public List<RecipeRef> search(@Nullable final String query, final int limit) {

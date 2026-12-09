@@ -269,5 +269,15 @@
   "planomega.share.import": "Importar Código",
   "planomega.share.copied": "Código copiado para a área de transferência.",
   "planomega.share.imported": "Plano importado: %s",
-  "planomega.share.invalid": "A área de transferência não contém um código válido."
+  "planomega.share.invalid": "A área de transferência não contém um código válido.",
+  "planomega.browser.takes": "Consome",
+  "planomega.browser.makes": "Produz",
+  "planomega.browser.all_tiers": "Todos os tiers",
+  "planomega.browser.recipe_unit": "Receita",
+  "planomega.browser.page": "Página %s/%s",
+  "planomega.browser.mode.any": "Qualquer",
+  "planomega.browser.mode.all": "Todos",
+  "planomega.browser.mode.only": "Apenas",
+  "planomega.resource.search_hint": "Buscar...",
+  "planomega.resource.tip_actions": "Clique Esq/R: Receitas · Dir/U: Usos"
 }

@@ -271,6 +271,19 @@ public final class BoardSession {
         return node;
     }
 
+    public Node addRecipeAnchored(
+            final RecipeRef ref,
+            final int x,
+            final int y,
+            @Nullable final UUID anchorNodeId,
+            final int anchorPortIdx,
+            final boolean anchorIsOutput) {
+        final Node node = new Node(ref, x, y);
+        edit(() -> com.typeomega.planomega.data.flowchart.GraphActions.addAndWireFromPort(
+                graph, node, anchorNodeId, anchorPortIdx, anchorIsOutput));
+        return node;
+    }
+
     public Node addPowerNode(final String sourceId, final int x, final int y) {
         final Node node = Node.power(sourceId, Map.of(), x, y);
         com.typeomega.planomega.power.game.PowerPorts.build(node);

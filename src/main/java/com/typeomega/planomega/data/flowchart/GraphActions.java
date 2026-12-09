@@ -5,6 +5,7 @@ import com.typeomega.planomega.integration.gtna.SteamMachineConfig;
 import com.typeomega.planomega.machines.web.Tiers;
 import com.typeomega.planomega.ui.card.CardFace;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Pure-Java graph and node editing operations (wiring, pin rules, tiers, amps, deletion).
@@ -103,6 +104,35 @@ public final class GraphActions {
         }
         final int nextIdx = Math.max(0, Math.min(AMP_STEPS.length - 1, idx + dir));
         n.machineConfig.setInt(Settings.AMP.key(), AMP_STEPS[nextIdx]);
+    }
+
+    public static void addAndWireFromPort(
+            final Graph g,
+            final Node newNode,
+            @Nullable final UUID anchorNodeId,
+            final int anchorPortIndex,
+            final boolean anchorIsOutput) {
+        g.addNode(newNode);
+        if (anchorNodeId == null || anchorPortIndex < 0) return;
+        final Node anchor = g.nodes.get(anchorNodeId);
+        if (anchor == null) return;
+        if (anchorIsOutput && anchorPortIndex < anchor.outputs.size()) {
+            final Port<?> out = anchor.outputs.get(anchorPortIndex);
+            for (int i = 0; i < newNode.inputs.size(); i++) {
+                if (out.canConnect(newNode.inputs.get(i))) {
+                    connectPorts(g, anchor.id, anchorPortIndex, newNode.id, i);
+                    return;
+                }
+            }
+        } else if (!anchorIsOutput && anchorPortIndex < anchor.inputs.size()) {
+            final Port<?> in = anchor.inputs.get(anchorPortIndex);
+            for (int i = 0; i < newNode.outputs.size(); i++) {
+                if (newNode.outputs.get(i).canConnect(in)) {
+                    connectPorts(g, newNode.id, i, anchor.id, anchorPortIndex);
+                    return;
+                }
+            }
+        }
     }
 
     public static boolean connectPorts(

@@ -269,5 +269,15 @@
   "planomega.share.import": "导入代码",
   "planomega.share.copied": "已复制分享代码到剪贴板。",
   "planomega.share.imported": "已导入计划：%s",
-  "planomega.share.invalid": "剪贴板中没有有效的计划代码。"
+  "planomega.share.invalid": "剪贴板中没有有效的计划代码。",
+  "planomega.browser.takes": "消耗",
+  "planomega.browser.makes": "产出",
+  "planomega.browser.all_tiers": "全部等级",
+  "planomega.browser.recipe_unit": "配方",
+  "planomega.browser.page": "第 %s/%s 页",
+  "planomega.browser.mode.any": "任一",
+  "planomega.browser.mode.all": "全部",
+  "planomega.browser.mode.only": "仅限",
+  "planomega.resource.search_hint": "搜索...",
+  "planomega.resource.tip_actions": "左键/R：配方 · 右键/U：用途"
 }

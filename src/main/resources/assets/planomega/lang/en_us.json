@@ -269,5 +269,15 @@
   "planomega.share.import": "Import Code",
   "planomega.share.copied": "Copied share code to clipboard.",
   "planomega.share.imported": "Imported plan: %s",
-  "planomega.share.invalid": "Clipboard does not contain a valid plan code."
+  "planomega.share.invalid": "Clipboard does not contain a valid plan code.",
+  "planomega.browser.takes": "Takes",
+  "planomega.browser.makes": "Makes",
+  "planomega.browser.all_tiers": "All tiers",
+  "planomega.browser.recipe_unit": "Recipe",
+  "planomega.browser.page": "Page %s/%s",
+  "planomega.browser.mode.any": "Any",
+  "planomega.browser.mode.all": "All",
+  "planomega.browser.mode.only": "Only",
+  "planomega.resource.search_hint": "Search...",
+  "planomega.resource.tip_actions": "LMB/R: Recipes · RMB/U: Uses"
 }
