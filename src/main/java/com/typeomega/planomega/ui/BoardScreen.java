@@ -51,6 +51,8 @@ public final class BoardScreen extends Screen {
     private final PowerPicker powerPicker = new PowerPicker();
     private final RecipePicker recipePicker = new RecipePicker();
     private final PlanTabMenu planTabMenu = new PlanTabMenu();
+    private final CardActionMenu cardActionMenu = new CardActionMenu();
+    private final CardInteraction cardInteraction = new CardInteraction();
     private UUID forcedHoverNodeId;
     private boolean suppressAutoHover;
     private boolean pendingFitView;
@@ -134,7 +136,7 @@ public final class BoardScreen extends Screen {
 
             // 1. Dark charcoal canvas + dot grid
             Hyb.rect(canvasX, canvasY, canvasW, canvasH, Hyb.CANVAS);
-            drawDotGrid(canvasX, canvasY, canvasW, canvasH);
+            BoardViewport.drawDotGrid(session.graph(), canvasX, canvasY, canvasW, canvasH);
 
             // 2. World-space canvas (wires, drawers, cards)
             final Graph g = session.graph();
@@ -152,6 +154,7 @@ public final class BoardScreen extends Screen {
             final float worldMouseY = (mouseY - (canvasY + canvasH / 2f + panY)) / zoom;
 
             wireLayer.draw(session, draggingId != null);
+            cardInteraction.drawPendingWire(session, worldMouseX, worldMouseY);
 
             for (final Drawer d : g.getDrawers()) {
                 final DrawerModel dm = session.drawerModel(d.getId());
@@ -190,17 +193,19 @@ public final class BoardScreen extends Screen {
             noticeBar.draw(session, canvasX, width, height);
             drawCanvasButtons(mouseX, mouseY);
 
-            // 4. Machine dropdown, Power picker, Recipe picker, or Plan tab menu (if open)
+            // 4. Machine dropdown, Power picker, Recipe picker, Plan tab menu, or Card action menu
             machineDropdown.draw(session, canvasX, canvasY, canvasW, canvasH, zoom, panX, panY, mouseX, mouseY);
             powerPicker.draw(session, canvasX, canvasW, mouseX, mouseY);
             recipePicker.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
             planTabMenu.draw(session, width, height, mouseX, mouseY);
+            cardActionMenu.draw(session, canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
 
             // 5. Hover detail popup drawn in screen space (never breaks card row layout)
             final UUID effectiveHover = forcedHoverNodeId != null
                     ? forcedHoverNodeId
                     : (suppressAutoHover ? null : hoveredNodeId);
-            if (effectiveHover != null && draggingId == null && !machineDropdown.isOpen() && !recipePicker.isOpen()) {
+            if (effectiveHover != null && draggingId == null
+                    && !machineDropdown.isOpen() && !recipePicker.isOpen() && !cardActionMenu.isOpen()) {
                 final CardModel cm = session.cardModel(effectiveHover);
                 final Node hn = session.graph().nodes.get(effectiveHover);
                 if (cm != null) {
@@ -219,22 +224,6 @@ public final class BoardScreen extends Screen {
         } finally {
             GuiDraw.end();
         }
-    }
-
-    private void drawDotGrid(final int cx, final int cy, final int cw, final int ch) {
-        final Graph g = session.graph();
-        final float zoom = Math.max(0.25f, Math.min(2.0f, g.getZoom()));
-        final float step = 20f * zoom;
-        if (step < 6f) return;
-        final float ox = ((cx + cw / 2f + g.getPanX()) % step + step) % step;
-        final float oy = ((cy + ch / 2f + g.getPanY()) % step + step) % step;
-        Hyb.beginBatch();
-        for (float x = cx + ox; x < cx + cw; x += step) {
-            for (float y = cy + oy; y < cy + ch; y += step) {
-                Hyb.rect(x, y, 1, 1, Hyb.CANVAS_DOT);
-            }
-        }
-        Hyb.endBatch();
     }
 
     private void drawCanvasButtons(final int mx, final int my) {
@@ -278,40 +267,13 @@ public final class BoardScreen extends Screen {
             pendingFitView = true;
             return;
         }
-        final Graph g = session.graph();
-        if (g.nodes.isEmpty() && g.drawers.isEmpty()) {
-            g.setPanX(0);
-            g.setPanY(0);
-            g.setZoom(1f);
-            return;
-        }
-        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
-        for (final Node n : g.getNodes()) {
-            final CardLayout l = session.cardLayout(n.id);
-            minX = Math.min(minX, n.x);
-            minY = Math.min(minY, n.y);
-            maxX = Math.max(maxX, n.x + CardLayout.W);
-            maxY = Math.max(maxY, n.y + (l != null ? l.height : CardLayout.PICTURE_MIN));
-        }
-        for (final Drawer d : g.getDrawers()) {
-            minX = Math.min(minX, d.getX());
-            minY = Math.min(minY, d.getY());
-            maxX = Math.max(maxX, d.getX() + DrawerPaint.W);
-            maxY = Math.max(maxY, d.getY() + DrawerPaint.H);
-        }
-        final float cw = Math.max(100, width - OverviewRail.WIDTH - 40);
-        final float ch = Math.max(100, height - TopBar.HEIGHT - 40);
-        final float rawZoom = Math.min(cw / Math.max(1, maxX - minX), ch / Math.max(1, maxY - minY));
-        final float zoom = Math.max(0.35f, Math.min(1.25f, rawZoom));
-        g.setZoom(zoom);
-        g.setPanX(-((minX + maxX) / 2f) * zoom);
-        g.setPanY(-((minY + maxY) / 2f) * zoom);
+        BoardViewport.fitView(session, width, height);
     }
 
     @Override
     public boolean mouseClicked(final double mx, final double my, final int button) {
         if (planTabMenu.isOpen() && planTabMenu.mouseClicked(session, mx, my)) return true;
+        if (cardActionMenu.mouseClicked(mx, my)) return true;
         if (recipePicker.isOpen()) {
             return recipePicker.mouseClicked(mx, my, button, this::addRecipeFromPicker);
         }
@@ -342,22 +304,17 @@ public final class BoardScreen extends Screen {
             if (cl == null) continue;
             if (wx >= n.x && wx < n.x + CardLayout.W && wy >= n.y && wy < n.y + cl.height) {
                 machineDropdown.close();
+                cardActionMenu.close();
                 final float lx = wx - n.x;
                 final float ly = wy - n.y;
-                if (ly < CardLayout.HEADER) {
-                    if (lx >= 24 && lx < 42) {
-                        session.togglePin(n.id);
-                        return true;
-                    }
-                    if (lx >= 62 && lx < 220) {
-                        machineDropdown.open(n.id);
-                        return true;
-                    }
-                    if (lx >= CardLayout.W - 44) {
-                        session.stepTier(n.id, button == 1 ? -1 : 1);
-                        return true;
-                    }
+                if (ly < CardLayout.HEADER && cardInteraction.handleHeaderClick(
+                        session, machineDropdown, cardActionMenu, n, lx, (int) mx, (int) my, button)) {
+                    return true;
                 }
+                if (cardInteraction.handlePortClick(session, n, lx, ly, button)) {
+                    return true;
+                }
+                cardInteraction.clearWire();
                 session.selected.clear();
                 session.selected.add(n.id);
                 draggingId = n.id;
@@ -383,6 +340,8 @@ public final class BoardScreen extends Screen {
         }
 
         machineDropdown.close();
+        cardActionMenu.close();
+        cardInteraction.clearWire();
         session.selected.clear();
         panning = true;
         return true;
@@ -422,6 +381,18 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean mouseReleased(final double mx, final double my, final int button) {
+        if (draggingId != null) {
+            final Graph g = session.graph();
+            final Node n = g.nodes.get(draggingId);
+            if (n != null) {
+                session.commitDragMove(draggingId, dragOrigX, dragOrigY, n.x, n.y);
+            } else {
+                final Drawer d = g.drawers.get(draggingId);
+                if (d != null) {
+                    session.commitDragMove(draggingId, dragOrigX, dragOrigY, d.getX(), d.getY());
+                }
+            }
+        }
         panning = false;
         draggingId = null;
         return super.mouseReleased(mx, my, button);
@@ -432,6 +403,12 @@ public final class BoardScreen extends Screen {
         if (recipePicker.isOpen()) return recipePicker.mouseScrolled(delta);
         if (rail.mouseScrolled(mx, my, delta, height - TopBar.HEIGHT)) return true;
         final Graph g = session.graph();
+        if (mx >= OverviewRail.WIDTH) {
+            final float zoom = Math.max(0.25f, Math.min(2.0f, g.getZoom()));
+            final float wx = (float) ((mx - (OverviewRail.WIDTH + (width - OverviewRail.WIDTH) / 2f + g.getPanX())) / zoom);
+            final float wy = (float) ((my - (TopBar.HEIGHT + (height - TopBar.HEIGHT) / 2f + g.getPanY())) / zoom);
+            if (cardInteraction.handleWheel(session, wx, wy, delta)) return true;
+        }
         final float next = Math.max(0.25f, Math.min(2.0f, g.getZoom() * (delta > 0 ? 1.1f : 0.9f)));
         g.setZoom(next);
         return true;
@@ -444,6 +421,15 @@ public final class BoardScreen extends Screen {
         }
         if (recipePicker.isOpen()) {
             return recipePicker.keyPressed(keyCode, this::addRecipeFromPicker);
+        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (cardActionMenu.isOpen() || machineDropdown.isOpen() || powerPicker.isOpen() || cardInteraction.isWiring()) {
+                cardActionMenu.close();
+                machineDropdown.close();
+                powerPicker.close();
+                cardInteraction.clearWire();
+                return true;
+            }
         }
         if (keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
             session.deleteSelected();

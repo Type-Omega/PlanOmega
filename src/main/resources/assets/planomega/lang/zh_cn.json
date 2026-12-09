@@ -249,5 +249,6 @@
   "planomega.plan.duplicate": "复制计划",
   "planomega.plan.delete": "删除计划",
   "planomega.plan.rename_title": "重命名计划",
-  "planomega.plan.copy_suffix": "副本"
+  "planomega.plan.copy_suffix": "副本",
+  "planomega.card.cycle_pin": "切换固定规则"
 }

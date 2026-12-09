@@ -10,6 +10,7 @@ import com.typeomega.planomega.data.Settings;
 import com.typeomega.planomega.data.flowchart.Drawer;
 import com.typeomega.planomega.data.flowchart.Edge;
 import com.typeomega.planomega.data.flowchart.Graph;
+import com.typeomega.planomega.data.flowchart.GraphActions;
 import com.typeomega.planomega.data.flowchart.Node;
 import com.typeomega.planomega.data.flowchart.PinRule;
 import com.typeomega.planomega.data.flowchart.Plan;
@@ -188,6 +189,7 @@ public final class BoardSession {
         if (idx >= 0) plan.getGraphs().set(idx, graph);
         seenSolveVersion = Long.MIN_VALUE;
         seenGraphVersion = Long.MIN_VALUE;
+        PlanAPI.save();
         Sfx.CLICK.play();
         tick();
     }
@@ -201,6 +203,7 @@ public final class BoardSession {
         if (idx >= 0) plan.getGraphs().set(idx, graph);
         seenSolveVersion = Long.MIN_VALUE;
         seenGraphVersion = Long.MIN_VALUE;
+        PlanAPI.save();
         Sfx.CLICK.play();
         tick();
     }
@@ -273,9 +276,17 @@ public final class BoardSession {
         if (n == null) return;
         final CardModel cm = models.get(nodeId);
         final String cur = cm != null ? cm.tier : n.machineConfig.getString(Settings.VOLTAGE.key());
-        final int idx = Math.max(0, Math.min(Tiers.NAMES.length - 1, Tiers.index(cur) + dir));
         edit(() -> {
-            n.machineConfig.setString(Settings.VOLTAGE.key(), Tiers.NAMES[idx]);
+            GraphActions.stepTier(n, cur, dir);
+            graph.touch();
+        });
+    }
+
+    public void stepAmps(final UUID nodeId, final int dir) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        edit(() -> {
+            GraphActions.stepAmps(n, dir);
             graph.touch();
         });
     }
@@ -296,14 +307,90 @@ public final class BoardSession {
         });
     }
 
+    public void cyclePinRule(final UUID nodeId) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        final CardModel cm = models.get(nodeId);
+        final double solved = cm != null ? cm.machines : 1;
+        edit(() -> {
+            GraphActions.cyclePinRule(n, solved);
+            graph.touch();
+        });
+    }
+
+    public void stepMachineCount(final UUID nodeId, final int dir) {
+        final Node n = graph.nodes.get(nodeId);
+        if (n == null) return;
+        final CardModel cm = models.get(nodeId);
+        final double solved = cm != null ? cm.machines : 1;
+        edit(() -> {
+            GraphActions.stepMachineCount(n, solved, dir);
+            graph.touch();
+        });
+    }
+
+    public void deleteNode(final UUID nodeId) {
+        if (!graph.nodes.containsKey(nodeId)) return;
+        edit(() -> {
+            GraphActions.deleteNode(graph, nodeId);
+            selected.remove(nodeId);
+        });
+    }
+
+    public boolean connectPorts(
+            final UUID srcNodeId, final int srcOutIdx, final UUID dstNodeId, final int dstInIdx) {
+        final boolean[] ok = { false };
+        edit(() -> ok[0] = GraphActions.connectPorts(graph, srcNodeId, srcOutIdx, dstNodeId, dstInIdx));
+        if (ok[0]) Sfx.CLICK.play();
+        return ok[0];
+    }
+
+    public void disconnectPort(final UUID nodeId, final int portIdx, final boolean output) {
+        edit(() -> GraphActions.disconnectPort(graph, nodeId, portIdx, output));
+    }
+
+    public void disconnectAllEdges(final UUID nodeId) {
+        edit(() -> GraphActions.disconnectAllEdges(graph, nodeId));
+    }
+
+    public int autoConnectNode(final UUID nodeId) {
+        final int[] added = { 0 };
+        edit(() -> added[0] = GraphActions.autoConnectNode(graph, nodeId));
+        if (added[0] > 0) Sfx.CLICK.play();
+        return added[0];
+    }
+
+    public void commitDragMove(final UUID id, final int origX, final int origY, final int newX, final int newY) {
+        if (origX == newX && origY == newY) return;
+        final Node n = graph.nodes.get(id);
+        if (n != null) {
+            n.x = origX;
+            n.y = origY;
+            edit(() -> {
+                n.x = newX;
+                n.y = newY;
+                graph.touchLayout();
+            });
+            return;
+        }
+        final Drawer d = graph.drawers.get(id);
+        if (d != null) {
+            d.setX(origX);
+            d.setY(origY);
+            edit(() -> {
+                d.setX(newX);
+                d.setY(newY);
+                graph.touchLayout();
+            });
+        }
+    }
+
     public void deleteSelected() {
         if (selected.isEmpty()) return;
         final Set<UUID> toDelete = new HashSet<>(selected);
         edit(() -> {
             for (final UUID id : toDelete) {
-                graph.removeNode(id);
-                graph.removeDrawerAndHeal(id);
-                graph.notes.remove(id);
+                GraphActions.deleteNode(graph, id);
             }
             selected.clear();
         });

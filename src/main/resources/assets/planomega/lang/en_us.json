@@ -249,5 +249,6 @@
   "planomega.plan.duplicate": "Duplicate Plan",
   "planomega.plan.delete": "Delete Plan",
   "planomega.plan.rename_title": "Rename Plan",
-  "planomega.plan.copy_suffix": "Copy"
+  "planomega.plan.copy_suffix": "Copy",
+  "planomega.card.cycle_pin": "Cycle Pin Rule"
 }
