@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 - 2026-12-09
+
+### Changed
+- Cards follow the GTNH Planner look: inline controls, a diagnostic bar at the foot and tooltips on ports.
+- Overview rail, top bar with Plans and Share windows, canvas strips and a minimap in the GTNH Planner style.
+
+### Added
+- A resource grid on the right and a recipe browser with Takes/Makes tabs.
+
 ## 0.1.3 - 2026-12-09
 
 ### Added
