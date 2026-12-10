@@ -22,6 +22,26 @@ public final class GraphActions {
         graph.notes.remove(nodeId);
     }
 
+    public static void deleteEdge(final Graph graph, final UUID edgeId) {
+        graph.edges.remove(edgeId);
+        graph.touch();
+    }
+
+    public static Drawer addProductDrawerFromPort(
+            final Graph graph,
+            final UUID sourceNodeId,
+            final int portIdx,
+            final String resourceKey,
+            final int x,
+            final int y) {
+        final Drawer d = new Drawer(Drawer.Kind.PRODUCT, resourceKey != null ? resourceKey : "");
+        d.setX(x);
+        d.setY(y);
+        d.addPort(new Drawer.Link(sourceNodeId, portIdx), false);
+        graph.addDrawer(d);
+        return d;
+    }
+
     public static void cyclePinRule(final Node n, final double solvedMachines) {
         final PinRule cur = PinRule.of(n);
         final PinRule next = cur.next();

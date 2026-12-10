@@ -279,5 +279,6 @@
   "planomega.browser.mode.all": "All",
   "planomega.browser.mode.only": "Only",
   "planomega.resource.search_hint": "Search...",
-  "planomega.resource.tip_actions": "LMB/R: Recipes · RMB/U: Uses"
+  "planomega.resource.tip_actions": "LMB/R: Recipes · RMB/U: Uses",
+  "planomega.port.tip_drag_connect": "LMB: Recipes · Drag: Wire/Drawer · RMB: Disconnect"
 }

@@ -279,5 +279,6 @@
   "planomega.browser.mode.all": "Todos",
   "planomega.browser.mode.only": "Apenas",
   "planomega.resource.search_hint": "Buscar...",
-  "planomega.resource.tip_actions": "Clique Esq/R: Receitas · Dir/U: Usos"
+  "planomega.resource.tip_actions": "Clique Esq/R: Receitas · Dir/U: Usos",
+  "planomega.port.tip_drag_connect": "Clique Esq: Receitas · Arrastar: Fio/Drawer · Dir: Desconectar"
 }

@@ -402,6 +402,16 @@ public final class BoardSession {
         edit(() -> GraphActions.disconnectAllEdges(graph, nodeId));
     }
 
+    public void deleteEdge(final UUID edgeId) {
+        edit(() -> GraphActions.deleteEdge(graph, edgeId));
+    }
+
+    public void addProductDrawerFromPort(
+            final UUID sourceNodeId, final int portIdx, final String key, final int x, final int y) {
+        edit(() -> GraphActions.addProductDrawerFromPort(graph, sourceNodeId, portIdx, key, x, y));
+        Sfx.CLICK.play();
+    }
+
     public int autoConnectNode(final UUID nodeId) {
         final int[] added = { 0 };
         edit(() -> added[0] = GraphActions.autoConnectNode(graph, nodeId));

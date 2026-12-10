@@ -87,13 +87,10 @@ public final class CardFootPaint {
         lines.add(Lang.tr(p.output() ? "planomega.port.produced" : "planomega.port.consumed", rateText));
         colors.add(Hyb.INK);
 
-        lines.add(Lang.tr("planomega.port.tip_recipes"));
+        lines.add(Lang.tr(p.output() ? "planomega.port.tip_uses" : "planomega.port.tip_recipes"));
         colors.add(Hyb.MUTED);
 
-        lines.add(Lang.tr("planomega.port.tip_uses"));
-        colors.add(Hyb.MUTED);
-
-        lines.add(Lang.tr("planomega.port.tip_connect"));
+        lines.add(Lang.tr("planomega.port.tip_drag_connect"));
         colors.add(Hyb.GOLD);
 
         int maxW = 130;

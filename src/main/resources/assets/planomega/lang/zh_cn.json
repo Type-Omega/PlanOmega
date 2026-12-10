@@ -279,5 +279,6 @@
   "planomega.browser.mode.all": "全部",
   "planomega.browser.mode.only": "仅限",
   "planomega.resource.search_hint": "搜索...",
-  "planomega.resource.tip_actions": "左键/R：配方 · 右键/U：用途"
+  "planomega.resource.tip_actions": "左键/R：配方 · 右键/U：用途",
+  "planomega.port.tip_drag_connect": "左键：配方 · 拖拽：连线/抽屉 · 右键：断开"
 }

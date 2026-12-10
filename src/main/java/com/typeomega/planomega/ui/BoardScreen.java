@@ -48,6 +48,9 @@ public final class BoardScreen extends Screen {
     private UUID draggingId;
     private double dragStartWorldX, dragStartWorldY;
     private int dragOrigX, dragOrigY;
+    private double dragStartScreenX, dragStartScreenY;
+    @Nullable
+    private UUID pendingMachineDropdownNodeId;
 
     private final MachineDropdown machineDropdown = new MachineDropdown();
     private final PowerPicker powerPicker = new PowerPicker();
@@ -57,6 +60,7 @@ public final class BoardScreen extends Screen {
     private final PlansModal plansModal = new PlansModal();
     private final ShareModal shareModal = new ShareModal();
     private final CardActionMenu cardActionMenu = new CardActionMenu();
+    private final CanvasContextMenu canvasContextMenu = new CanvasContextMenu();
     private final CardInteraction cardInteraction = new CardInteraction();
     private final CardInlineEditor inlineEditor = new CardInlineEditor();
 
@@ -163,6 +167,7 @@ public final class BoardScreen extends Screen {
             final float worldMouseX = (mouseX - (canvasX + canvasW / 2f + panX)) / zoom;
             final float worldMouseY = (mouseY - (canvasY + canvasH / 2f + panY)) / zoom;
             cardInteraction.updatePortHover(session, worldMouseX, worldMouseY);
+            wireLayer.updateHover(worldMouseX, worldMouseY);
 
             wireLayer.draw(session, draggingId != null);
             cardInteraction.drawPendingWire(session, worldMouseX, worldMouseY);
@@ -214,6 +219,8 @@ public final class BoardScreen extends Screen {
             powerPicker.draw(session, canvasX, canvasW, mouseX, mouseY);
             planTabMenu.draw(session, width, height, mouseX, mouseY);
             cardActionMenu.draw(session, canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
+            canvasContextMenu.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY,
+                    recipeBrowser::openEmpty, session::arrange, this::fitView);
             pose.popPose();
 
             // 5. Modals (z = 1000)
@@ -276,6 +283,7 @@ public final class BoardScreen extends Screen {
         if (shareModal.isOpen()) return shareModal.mouseClicked(session, mx, my);
         if (planTabMenu.isOpen() && planTabMenu.mouseClicked(session, mx, my)) return true;
         if (cardActionMenu.mouseClicked(mx, my)) return true;
+        if (canvasContextMenu.mouseClicked(mx, my)) return true;
         if (resourcePanel.mouseClicked(mx, my, button, (key, makes) -> {
             if (recipeBrowser.isOpen()) recipeBrowser.addFilterResource(key, makes);
             else if (makes) recipeBrowser.openProducers(key);
@@ -308,14 +316,24 @@ public final class BoardScreen extends Screen {
             if (wx >= n.x && wx < n.x + CardLayout.W && wy >= n.y && wy < n.y + cl.height) {
                 machineDropdown.close();
                 cardActionMenu.close();
+                canvasContextMenu.close();
                 final float lx = wx - n.x;
                 final float ly = wy - n.y;
-                if (ly < CardLayout.HEADER && cardInteraction.handleHeaderClick(
-                        session, machineDropdown, cardActionMenu, n, lx, (int) mx, (int) my, button)) {
-                    return true;
+                final var hh = ly < CardLayout.HEADER
+                        ? cardInteraction.handleHeaderClick(session, machineDropdown, cardActionMenu, n, lx, (int) mx, (int) my, button)
+                        : CardInteraction.HeaderHit.NONE;
+                if (hh == CardInteraction.HeaderHit.HANDLED) return true;
+                if (hh != CardInteraction.HeaderHit.TITLE_PRESSED) {
+                    if (cardInteraction.handleWellClick(session, inlineEditor, n, lx, ly, button)) return true;
+                    if (cardInteraction.handlePortClick(session, inlineEditor, n, lx, ly, button, mx, my)) return true;
+                    if (button == 1) {
+                        cardActionMenu.open(n.id, (int) mx, (int) my);
+                        return true;
+                    }
                 }
-                if (cardInteraction.handleWellClick(session, inlineEditor, n, lx, ly, button)) return true;
-                if (cardInteraction.handlePortClick(session, inlineEditor, n, lx, ly, button)) return true;
+                pendingMachineDropdownNodeId = hh == CardInteraction.HeaderHit.TITLE_PRESSED ? n.id : null;
+                dragStartScreenX = mx;
+                dragStartScreenY = my;
                 cardInteraction.clearWire();
                 session.selected.clear();
                 session.selected.add(n.id);
@@ -343,8 +361,17 @@ public final class BoardScreen extends Screen {
 
         machineDropdown.close();
         cardActionMenu.close();
+        canvasContextMenu.close();
         cardInteraction.clearWire();
         session.selected.clear();
+        if (button == 1) {
+            if (wireLayer.hoveredEdgeId() != null) {
+                session.deleteEdge(wireLayer.hoveredEdgeId());
+            } else {
+                canvasContextMenu.open((int) mx, (int) my);
+            }
+            return true;
+        }
         panning = true;
         return true;
     }
@@ -353,6 +380,10 @@ public final class BoardScreen extends Screen {
     public boolean mouseDragged(
             final double mx, final double my, final int button, final double dragX, final double dragY) {
         if (minimap.mouseDragged(session, mx, my)) return true;
+        if (cardInteraction.hasPendingPortPress()) {
+            cardInteraction.updatePortDrag(mx, my);
+            return true;
+        }
         final Graph g = session.graph();
         if (panning) {
             g.setPanX((float) (g.getPanX() + dragX));
@@ -388,6 +419,24 @@ public final class BoardScreen extends Screen {
     @Override
     public boolean mouseReleased(final double mx, final double my, final int button) {
         minimap.stopDragging();
+        if (cardInteraction.hasPendingPortPress()) {
+            final int canvasX = rail.currentWidth();
+            final int canvasW = Math.max(1, width - canvasX - resourcePanel.currentWidth());
+            final int canvasH = Math.max(1, height - TopBar.HEIGHT);
+            final Graph g = session.graph();
+            final float zoom = Math.max(0.25f, Math.min(2.0f, g.getZoom()));
+            final float wx = (float) ((mx - (canvasX + canvasW / 2f + g.getPanX())) / zoom);
+            final float wy = (float) ((my - (TopBar.HEIGHT + canvasH / 2f + g.getPanY())) / zoom);
+            cardInteraction.finishPortGesture(session, wx, wy,
+                    (key, out, nid, pid) -> recipeBrowser.openFromPort(key, out, nid, pid, !out));
+            return true;
+        }
+        if (pendingMachineDropdownNodeId != null) {
+            if (Math.hypot(mx - dragStartScreenX, my - dragStartScreenY) < 4.0) {
+                machineDropdown.open(pendingMachineDropdownNodeId);
+            }
+            pendingMachineDropdownNodeId = null;
+        }
         if (draggingId != null) {
             final Graph g = session.graph();
             final Node n = g.nodes.get(draggingId);
