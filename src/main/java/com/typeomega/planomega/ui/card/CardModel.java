@@ -21,6 +21,7 @@ import com.typeomega.planomega.data.flowchart.balancer.UpToLoop;
 import com.typeomega.planomega.data.flowchart.balancer.UpToReadout;
 import com.typeomega.planomega.data.provider.GTKeys;
 import com.typeomega.planomega.data.provider.GTProvider;
+import com.typeomega.planomega.integration.gtceu.MachineRegistryHelper;
 import com.typeomega.planomega.machines.web.Tiers;
 import com.typeomega.planomega.power.PowerModel;
 import com.typeomega.planomega.power.PowerRegistry;
@@ -271,9 +272,13 @@ public final class CardModel {
                 : CardFace.edge(foot);
 
         final ItemStack machineStack = resolveMachineIcon(node, tier);
+        final String customName = node.machineConfig.getString("machine_name");
+        final String displayName = !customName.isEmpty()
+                ? customName
+                : (node.machineName.isEmpty() ? "Machine" : node.machineName);
         return new CardModel(
                 node,
-                node.machineName.isEmpty() ? "Machine" : node.machineName,
+                displayName,
                 machineStack,
                 gt,
                 tier,
@@ -356,6 +361,8 @@ public final class CardModel {
     }
 
     private static ItemStack resolveMachineIcon(final Node node, final String tier) {
+        final ItemStack exact = MachineRegistryHelper.resolveStack(node.machineConfig.getString("machine_id"));
+        if (!exact.isEmpty()) return exact;
         final String type = node.recipeTypeId;
         if (type != null && type.startsWith("gtceu:")) {
             final String path = type.substring("gtceu:".length());

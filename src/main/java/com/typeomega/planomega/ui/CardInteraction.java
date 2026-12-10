@@ -111,7 +111,7 @@ public final class CardInteraction {
 
     public HeaderHit handleHeaderClick(
             final BoardSession session,
-            final MachineDropdown machineDropdown,
+            final CardSettingsPopover cardSettings,
             final CardActionMenu actionMenu,
             final Node n,
             final float lx,
@@ -123,7 +123,7 @@ public final class CardInteraction {
             return HeaderHit.HANDLED;
         }
         if (lx >= 24 && lx < 40) {
-            machineDropdown.open(n.id);
+            cardSettings.open(n.id);
             return HeaderHit.HANDLED;
         }
 

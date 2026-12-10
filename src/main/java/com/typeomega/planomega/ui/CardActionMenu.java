@@ -46,7 +46,8 @@ public final class CardActionMenu {
             final int cw,
             final int ch,
             final int mx,
-            final int my) {
+            final int my,
+            final java.util.function.Consumer<UUID> onReplaceRecipe) {
         hits.clear();
         if (nodeId == null) return;
         final Node n = session.graph().nodes.get(nodeId);
@@ -55,20 +56,22 @@ public final class CardActionMenu {
             return;
         }
         final String[] labels = {
+            Lang.tr("planomega.ctx.clone"),
+            Lang.tr("planomega.ctx.replace_recipe"),
             Lang.tr("planomega.ctx.auto_connect"),
             Lang.tr("planomega.ctx.disconnect_port"),
-            Lang.tr("planomega.card.cycle_pin"),
             Lang.tr("planomega.ctx.delete")
         };
         final UUID targetId = nodeId;
         final Runnable[] actions = {
+            () -> session.cloneNode(targetId),
+            () -> onReplaceRecipe.accept(targetId),
             () -> session.autoConnectNode(targetId),
             () -> session.disconnectAllEdges(targetId),
-            () -> session.cyclePinRule(targetId),
             () -> session.deleteNode(targetId)
         };
 
-        final int bw = 148;
+        final int bw = 152;
         final int rowH = 16;
         final int bh = labels.length * rowH + 6;
         final int px = Math.max(cx + 4, Math.min(cx + cw - bw - 4, screenX));
@@ -80,7 +83,7 @@ public final class CardActionMenu {
             final int ry = py + 3 + i * rowH;
             final boolean hov = mx >= px + 2 && mx < px + bw - 2 && my >= ry && my < ry + rowH;
             if (hov) Hyb.rect(px + 2, ry, bw - 4, rowH, Hyb.KEY_HOVER);
-            Hyb.text(Hyb.fit(labels[i], bw - 12), px + 6, ry + 4, i == 3 ? Hyb.RED_INK : Hyb.INK);
+            Hyb.text(Hyb.fit(labels[i], bw - 12), px + 6, ry + 4, i == 4 ? Hyb.RED_INK : Hyb.INK);
             hits.add(new Hit(px + 2, ry, bw - 4, rowH, actions[i]));
         }
     }

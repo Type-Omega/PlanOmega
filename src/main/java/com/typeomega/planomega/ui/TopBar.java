@@ -32,6 +32,7 @@ public final class TopBar {
             final PlanTabMenu tabMenu,
             final PlansModal plansModal,
             final ShareModal shareModal,
+            final SettingsModal settingsModal,
             final int width,
             final int mouseX,
             final int mouseY) {
@@ -83,8 +84,22 @@ public final class TopBar {
         Icons.plus(pPos[0], pPos[1], Hyb.INK);
         hits.add(new HitRect(x, y, plusW, h, 0, session::newPlan));
 
-        // Right-aligned Plans & Share buttons
+        // Right-aligned Settings (⚙), Plans & Share buttons
         int rx = width - 6;
+
+        final int gearW = 18;
+        rx -= gearW;
+        drawKey(rx, y, gearW, h, mouseX, mouseY);
+        final int[] gPos = Icons.centred(rx, y, gearW, h);
+        Icons.gear(gPos[0], gPos[1], settingsModal.isOpen() ? Hyb.GOLD : Hyb.INK);
+        hits.add(new HitRect(rx, y, gearW, h, 0, () -> {
+            plansModal.close();
+            shareModal.close();
+            tabMenu.close();
+            if (settingsModal.isOpen()) settingsModal.close();
+            else settingsModal.open();
+        }));
+        rx -= 4;
 
         final String shareLabel = Lang.tr("planomega.topbar.share");
         final int shareW = Hyb.width(shareLabel) + 22;

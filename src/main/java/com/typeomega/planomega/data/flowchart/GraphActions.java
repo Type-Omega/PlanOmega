@@ -27,6 +27,36 @@ public final class GraphActions {
         graph.touch();
     }
 
+    @Nullable
+    public static Node cloneNode(
+            final Graph graph, final UUID nodeId, @Nullable final com.typeomega.planomega.data.RecipeRef resolvedRef) {
+        final Node src = graph.nodes.get(nodeId);
+        if (src == null) return null;
+        final com.typeomega.planomega.data.RecipeRef ref = resolvedRef != null
+                ? resolvedRef
+                : new com.typeomega.planomega.data.RecipeRef(src.recipeId, src.recipeTypeId, src.machineName);
+        final Node copy = src.isPower()
+                ? Node.power(src.powerSource, src.powerSettings, src.x + 36, src.y + 36)
+                : new Node(ref, src.x + 36, src.y + 36);
+        copy.machineConfig.settings.putAll(src.machineConfig.settings);
+        copy.refresh();
+        graph.addNode(copy);
+        return copy;
+    }
+
+    @Nullable
+    public static Node replaceRecipe(final Graph graph, final UUID nodeId, final com.typeomega.planomega.data.RecipeRef newRef) {
+        final Node old = graph.nodes.get(nodeId);
+        if (old == null) return null;
+        final int ox = old.x;
+        final int oy = old.y;
+        deleteNode(graph, nodeId);
+        final Node created = new Node(newRef, ox, oy);
+        graph.addNode(created);
+        autoConnectNode(graph, created.id);
+        return created;
+    }
+
     public static Drawer addProductDrawerFromPort(
             final Graph graph,
             final UUID sourceNodeId,

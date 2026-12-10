@@ -52,15 +52,8 @@ public final class BoardScreen extends Screen {
     @Nullable
     private UUID pendingMachineDropdownNodeId;
 
-    private final MachineDropdown machineDropdown = new MachineDropdown();
-    private final PowerPicker powerPicker = new PowerPicker();
     private final ResourcePanel resourcePanel = new ResourcePanel();
-    private final RecipeBrowserModal recipeBrowser = new RecipeBrowserModal();
-    private final PlanTabMenu planTabMenu = new PlanTabMenu();
-    private final PlansModal plansModal = new PlansModal();
-    private final ShareModal shareModal = new ShareModal();
-    private final CardActionMenu cardActionMenu = new CardActionMenu();
-    private final CanvasContextMenu canvasContextMenu = new CanvasContextMenu();
+    private final BoardOverlays overlays = new BoardOverlays();
     private final CardInteraction cardInteraction = new CardInteraction();
     private final CardInlineEditor inlineEditor = new CardInlineEditor();
 
@@ -103,6 +96,11 @@ public final class BoardScreen extends Screen {
             @Nullable final UUID anchorNodeId,
             final int anchorPortIdx,
             final boolean anchorIsOutput) {
+        final UUID replaceId = overlays.recipeBrowser.replaceNodeId();
+        if (replaceId != null) {
+            session.replaceRecipe(replaceId, ref);
+            return;
+        }
         final Node created;
         final Node anchor = anchorNodeId != null ? session.graph().nodes.get(anchorNodeId) : null;
         if (anchor != null) {
@@ -191,7 +189,11 @@ public final class BoardScreen extends Screen {
                 final boolean hov = worldMouseX >= n.x && worldMouseX < n.x + CardLayout.W
                         && worldMouseY >= n.y && worldMouseY < n.y + cl.height;
                 if (hov) hoveredNodeId = n.id;
-                CardPaint.draw(cm, cl, session.rateUnit(), sel, hov, session.isUnset(n.id), inlineEditor, n.x, n.y);
+                if (PlannerSettings.zoomedOutLod() && zoom <= PlannerSettings.lodThreshold()) {
+                    CardPaint.drawLod(cm, cl, sel, hov, n.x, n.y);
+                } else {
+                    CardPaint.draw(cm, cl, session.rateUnit(), sel, hov, session.isUnset(n.id), inlineEditor, n.x, n.y);
+                }
             }
 
             pose.popPose();
@@ -200,68 +202,38 @@ public final class BoardScreen extends Screen {
             // 3. Chrome (z = 400): TopBar, OverviewRail, ResourcePanel, NoticeBar, CanvasToolbar, Minimap
             pose.pushPose();
             pose.translate(0, 0, 400);
-            topBar.draw(session, planTabMenu, plansModal, shareModal, width, mouseX, mouseY);
+            topBar.draw(session, overlays.planTabMenu, overlays.plansModal, overlays.shareModal, overlays.settingsModal, width, mouseX, mouseY);
             rail.draw(session, inlineEditor, TopBar.HEIGHT, height - TopBar.HEIGHT, mouseX, mouseY);
             resourcePanel.draw(width - resourcePanel.currentWidth(), TopBar.HEIGHT, height - TopBar.HEIGHT, mouseX, mouseY);
             noticeBar.draw(session, canvasX, canvasX + canvasW, height);
             canvasToolbar.draw(session, canvasX, canvasW, mouseX, mouseY,
-                    () -> { machineDropdown.close(); recipeBrowser.close(); powerPicker.toggle(); },
+                    () -> { overlays.machineDropdown.close(); overlays.recipeBrowser.close(); overlays.powerPicker.toggle(); },
                     session::arrange, this::fitView,
-                    () -> { machineDropdown.close(); powerPicker.close(); recipeBrowser.openEmpty(); });
+                    () -> { overlays.closeAllPopups(); overlays.recipeBrowser.openEmpty(); });
             resourcePanel.drawCanvasSearchBar(canvasX, canvasW, height, mouseX, mouseY);
-            minimap.draw(session, canvasX, canvasY, canvasW, canvasH);
+            if (PlannerSettings.showMinimap()) minimap.draw(session, canvasX, canvasY, canvasW, canvasH);
             pose.popPose();
 
             // 4. Dropdowns & Context Menus (z = 700)
             pose.pushPose();
             pose.translate(0, 0, 700);
-            machineDropdown.draw(session, canvasX, canvasY, canvasW, canvasH, zoom, panX, panY, mouseX, mouseY);
-            powerPicker.draw(session, canvasX, canvasW, mouseX, mouseY);
-            planTabMenu.draw(session, width, height, mouseX, mouseY);
-            cardActionMenu.draw(session, canvasX, canvasY, canvasW, canvasH, mouseX, mouseY);
-            canvasContextMenu.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY,
-                    recipeBrowser::openEmpty, session::arrange, this::fitView);
+            overlays.drawDropdowns(session, canvasX, canvasY, canvasW, canvasH, width, height,
+                    zoom, panX, panY, mouseX, mouseY, session::arrange, this::fitView);
             pose.popPose();
 
             // 5. Modals (z = 1000)
             pose.pushPose();
             pose.translate(0, 0, 1000);
-            recipeBrowser.draw(canvasX, canvasY, canvasW, canvasH, mouseX, mouseY, this::addRecipeFromBrowser);
-            plansModal.draw(session, width, height, mouseX, mouseY);
-            shareModal.draw(session, width, height, mouseX, mouseY);
+            overlays.drawModals(session, canvasX, canvasY, canvasW, canvasH, width, height,
+                    mouseX, mouseY, this::addRecipeFromBrowser);
             pose.popPose();
 
             // 6. Tooltips (z = 1300)
             pose.pushPose();
             pose.translate(0, 0, 1300);
-            final boolean modalOpen = machineDropdown.isOpen() || recipeBrowser.isOpen()
-                    || cardActionMenu.isOpen() || plansModal.isOpen() || shareModal.isOpen();
-            final var hoveredPort = cardInteraction.hoveredPort();
-            if (hoveredPort != null && draggingId == null && !modalOpen) {
-                final int px = Math.max(canvasX + 4, Math.min(width - 210, mouseX + 12));
-                final int py = Math.max(canvasY + 4, Math.min(height - 96, mouseY + 12));
-                CardFootPaint.drawPortTooltip(hoveredPort.view(), session.rateUnit(), px, py);
-            } else if (!modalOpen && draggingId == null) {
-                final UUID effectiveHover = forcedHoverNodeId != null
-                        ? forcedHoverNodeId
-                        : (suppressAutoHover ? null : hoveredNodeId);
-                if (effectiveHover != null) {
-                    final CardModel cm = session.cardModel(effectiveHover);
-                    final Node hn = session.graph().nodes.get(effectiveHover);
-                    if (cm != null) {
-                        int px = mouseX + 12;
-                        int py = mouseY + 12;
-                        if (forcedHoverNodeId != null && hn != null) {
-                            px = Math.round(canvasX + canvasW / 2f + panX + (hn.x + CardLayout.W + 8) * zoom);
-                            py = Math.round(canvasY + canvasH / 2f + panY + hn.y * zoom);
-                        }
-                        px = Math.max(canvasX + 4, Math.min(width - 180, px));
-                        py = Math.max(canvasY + 4, Math.min(height - 90, py));
-                        CardPaint.drawHoverPopup(cm, px, py);
-                    }
-                }
-            }
-            resourcePanel.drawTooltip(mouseX, mouseY, width, height);
+            overlays.drawTooltips(session, cardInteraction, resourcePanel, canvasX, canvasY, canvasW, canvasH,
+                    width, height, zoom, panX, panY, mouseX, mouseY, draggingId,
+                    forcedHoverNodeId, suppressAutoHover, hoveredNodeId);
             pose.popPose();
         } finally {
             GuiDraw.end();
@@ -279,23 +251,17 @@ public final class BoardScreen extends Screen {
     @Override
     public boolean mouseClicked(final double mx, final double my, final int button) {
         if (inlineEditor.isEditing()) inlineEditor.commit(session);
-        if (plansModal.isOpen()) return plansModal.mouseClicked(mx, my);
-        if (shareModal.isOpen()) return shareModal.mouseClicked(session, mx, my);
-        if (planTabMenu.isOpen() && planTabMenu.mouseClicked(session, mx, my)) return true;
-        if (cardActionMenu.mouseClicked(mx, my)) return true;
-        if (canvasContextMenu.mouseClicked(mx, my)) return true;
+        if (overlays.mouseClicked(session, mx, my, button)) return true;
         if (resourcePanel.mouseClicked(mx, my, button, (key, makes) -> {
-            if (recipeBrowser.isOpen()) recipeBrowser.addFilterResource(key, makes);
-            else if (makes) recipeBrowser.openProducers(key);
-            else recipeBrowser.openConsumers(key);
+            if (overlays.recipeBrowser.isOpen()) overlays.recipeBrowser.addFilterResource(key, makes);
+            else if (makes) overlays.recipeBrowser.openProducers(key);
+            else overlays.recipeBrowser.openConsumers(key);
         })) return true;
-        if (recipeBrowser.isOpen()) return recipeBrowser.mouseClicked(mx, my, button);
-        if (powerPicker.mouseClicked(mx, my)) return true;
-        if (machineDropdown.mouseClicked(mx, my)) return true;
+        if (overlays.recipeBrowser.isOpen()) return overlays.recipeBrowser.mouseClicked(mx, my, button);
         if (topBar.mouseClicked(mx, my, button)) return true;
         if (canvasToolbar.mouseClicked(mx, my)) return true;
         if (rail.mouseClicked(mx, my)) return true;
-        if (minimap.mouseClicked(session, mx, my)) return true;
+        if (PlannerSettings.showMinimap() && minimap.mouseClicked(session, mx, my)) return true;
 
         final int canvasX = rail.currentWidth();
         final int canvasW = Math.max(1, width - canvasX - resourcePanel.currentWidth());
@@ -314,20 +280,18 @@ public final class BoardScreen extends Screen {
             final CardLayout cl = session.cardLayout(n.id);
             if (cl == null) continue;
             if (wx >= n.x && wx < n.x + CardLayout.W && wy >= n.y && wy < n.y + cl.height) {
-                machineDropdown.close();
-                cardActionMenu.close();
-                canvasContextMenu.close();
+                overlays.closeAllPopups();
                 final float lx = wx - n.x;
                 final float ly = wy - n.y;
                 final var hh = ly < CardLayout.HEADER
-                        ? cardInteraction.handleHeaderClick(session, machineDropdown, cardActionMenu, n, lx, (int) mx, (int) my, button)
+                        ? cardInteraction.handleHeaderClick(session, overlays.cardSettings, overlays.cardActionMenu, n, lx, (int) mx, (int) my, button)
                         : CardInteraction.HeaderHit.NONE;
                 if (hh == CardInteraction.HeaderHit.HANDLED) return true;
                 if (hh != CardInteraction.HeaderHit.TITLE_PRESSED) {
                     if (cardInteraction.handleWellClick(session, inlineEditor, n, lx, ly, button)) return true;
                     if (cardInteraction.handlePortClick(session, inlineEditor, n, lx, ly, button, mx, my)) return true;
                     if (button == 1) {
-                        cardActionMenu.open(n.id, (int) mx, (int) my);
+                        overlays.cardActionMenu.open(n.id, (int) mx, (int) my);
                         return true;
                     }
                 }
@@ -359,16 +323,14 @@ public final class BoardScreen extends Screen {
             }
         }
 
-        machineDropdown.close();
-        cardActionMenu.close();
-        canvasContextMenu.close();
+        overlays.closeAllPopups();
         cardInteraction.clearWire();
         session.selected.clear();
         if (button == 1) {
             if (wireLayer.hoveredEdgeId() != null) {
                 session.deleteEdge(wireLayer.hoveredEdgeId());
             } else {
-                canvasContextMenu.open((int) mx, (int) my);
+                overlays.canvasContextMenu.open((int) mx, (int) my);
             }
             return true;
         }
@@ -428,12 +390,12 @@ public final class BoardScreen extends Screen {
             final float wx = (float) ((mx - (canvasX + canvasW / 2f + g.getPanX())) / zoom);
             final float wy = (float) ((my - (TopBar.HEIGHT + canvasH / 2f + g.getPanY())) / zoom);
             cardInteraction.finishPortGesture(session, wx, wy,
-                    (key, out, nid, pid) -> recipeBrowser.openFromPort(key, out, nid, pid, !out));
+                    (key, out, nid, pid) -> overlays.recipeBrowser.openFromPort(key, out, nid, pid, !out));
             return true;
         }
         if (pendingMachineDropdownNodeId != null) {
             if (Math.hypot(mx - dragStartScreenX, my - dragStartScreenY) < 4.0) {
-                machineDropdown.open(pendingMachineDropdownNodeId);
+                overlays.machineDropdown.open(pendingMachineDropdownNodeId);
             }
             pendingMachineDropdownNodeId = null;
         }
@@ -453,9 +415,8 @@ public final class BoardScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(final double mx, final double my, final double delta) {
-        if (plansModal.isOpen()) return plansModal.mouseScrolled(delta);
+        if (overlays.mouseScrolled(delta)) return true;
         if (resourcePanel.mouseScrolled(mx, my, delta)) return true;
-        if (recipeBrowser.isOpen()) return recipeBrowser.mouseScrolled(delta);
         if (rail.mouseScrolled(mx, my, delta, height - TopBar.HEIGHT)) return true;
         final Graph g = session.graph();
         final int canvasX = rail.currentWidth();
@@ -475,30 +436,23 @@ public final class BoardScreen extends Screen {
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
         if (inlineEditor.isEditing()) return inlineEditor.keyPressed(session, keyCode);
         if (rail.isFilterFocused()) return rail.keyPressed(keyCode);
-        if (resourcePanel.isSearchFocused()) return resourcePanel.keyPressed(keyCode, recipeBrowser::openWithQuery);
-        if (plansModal.isOpen()) return plansModal.keyPressed(keyCode);
-        if (shareModal.isOpen()) return shareModal.keyPressed(keyCode);
-        if (planTabMenu.isOpen()) return planTabMenu.keyPressed(session, keyCode);
-        if (recipeBrowser.isOpen()) return recipeBrowser.keyPressed(keyCode);
+        if (resourcePanel.isSearchFocused()) return resourcePanel.keyPressed(keyCode, overlays.recipeBrowser::openWithQuery);
+        if (overlays.keyPressed(session, keyCode)) return true;
         if (keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U) {
             final boolean isR = keyCode == GLFW.GLFW_KEY_R;
             final var hp = cardInteraction.hoveredPort();
             if (hp != null) {
-                recipeBrowser.openFromPort(hp.view().key(), hp.output(), hp.nodeId(), hp.portIndex(), isR);
+                overlays.recipeBrowser.openFromPort(hp.view().key(), hp.output(), hp.nodeId(), hp.portIndex(), isR);
                 return true;
             }
             final String rk = rail.hoveredResourceKey() != null ? rail.hoveredResourceKey() : resourcePanel.hoveredResourceKey();
             if (rk != null) {
-                if (isR) recipeBrowser.openProducers(rk);
-                else recipeBrowser.openConsumers(rk);
+                if (isR) overlays.recipeBrowser.openProducers(rk);
+                else overlays.recipeBrowser.openConsumers(rk);
                 return true;
             }
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE
-                && (cardActionMenu.isOpen() || machineDropdown.isOpen() || powerPicker.isOpen() || cardInteraction.isWiring())) {
-            cardActionMenu.close();
-            machineDropdown.close();
-            powerPicker.close();
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && cardInteraction.isWiring()) {
             cardInteraction.clearWire();
             return true;
         }
@@ -522,8 +476,7 @@ public final class BoardScreen extends Screen {
         if (inlineEditor.isEditing()) return inlineEditor.charTyped(codePoint);
         if (rail.isFilterFocused()) return rail.charTyped(codePoint);
         if (resourcePanel.isSearchFocused()) return resourcePanel.charTyped(codePoint);
-        if (planTabMenu.isRenaming()) return planTabMenu.charTyped(codePoint);
-        if (recipeBrowser.isOpen()) return recipeBrowser.charTyped(codePoint);
+        if (overlays.charTyped(codePoint)) return true;
         return super.charTyped(codePoint, modifiers);
     }
 
@@ -542,14 +495,14 @@ public final class BoardScreen extends Screen {
         final var nodes = session.graph().getNodes();
         if (!nodes.isEmpty()) {
             forcedHoverNodeId = null;
-            machineDropdown.open(nodes.iterator().next().id);
+            overlays.machineDropdown.open(nodes.iterator().next().id);
         }
     }
 
     public void hoverFirstNode() {
         final var nodes = session.graph().getNodes();
         if (!nodes.isEmpty()) {
-            machineDropdown.close();
+            overlays.machineDropdown.close();
             forcedHoverNodeId = nodes.iterator().next().id;
         }
     }

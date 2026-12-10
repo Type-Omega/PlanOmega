@@ -61,6 +61,8 @@ public final class RecipeBrowserModal {
     private UUID anchorNodeId;
     private int anchorPortIdx = -1;
     private boolean anchorIsOutput;
+    @Nullable
+    private UUID replaceNodeId;
 
     private int modalX, modalY, modalW, modalH;
     private int searchX, searchY, searchW, searchH;
@@ -75,6 +77,20 @@ public final class RecipeBrowserModal {
         searchFocused = false;
         anchorNodeId = null;
         anchorPortIdx = -1;
+        replaceNodeId = null;
+    }
+
+    @Nullable
+    public UUID replaceNodeId() {
+        return replaceNodeId;
+    }
+
+    public void openForReplace(final UUID nodeId) {
+        resetFilters(null, -1, false);
+        replaceNodeId = nodeId;
+        open = true;
+        searchFocused = true;
+        refresh();
     }
 
     public void openEmpty() {
@@ -142,6 +158,7 @@ public final class RecipeBrowserModal {
         anchorNodeId = nodeId;
         anchorPortIdx = portIdx;
         anchorIsOutput = isOutput;
+        replaceNodeId = null;
     }
 
     private int pageSize() {

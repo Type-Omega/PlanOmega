@@ -296,19 +296,13 @@ public final class BoardSession {
         if (n == null) return;
         final CardModel cm = models.get(nodeId);
         final String cur = cm != null ? cm.tier : n.machineConfig.getString(Settings.VOLTAGE.key());
-        edit(() -> {
-            GraphActions.stepTier(n, cur, dir);
-            graph.touch();
-        });
+        edit(() -> { GraphActions.stepTier(n, cur, dir); graph.touch(); });
     }
 
     public void stepAmps(final UUID nodeId, final int dir) {
         final Node n = graph.nodes.get(nodeId);
         if (n == null) return;
-        edit(() -> {
-            GraphActions.stepAmps(n, dir);
-            graph.touch();
-        });
+        edit(() -> { GraphActions.stepAmps(n, dir); graph.touch(); });
     }
 
     public void togglePin(final UUID nodeId) {
@@ -406,6 +400,16 @@ public final class BoardSession {
         edit(() -> GraphActions.deleteEdge(graph, edgeId));
     }
 
+    public void cloneNode(final UUID nodeId) {
+        final Node n = graph.nodes.get(nodeId);
+        final RecipeRef ref = n != null && !n.isPower() ? com.typeomega.planomega.recipe.RecipeCatalog.get().findById(n.recipeId) : null;
+        edit(() -> GraphActions.cloneNode(graph, nodeId, ref));
+    }
+
+    public void replaceRecipe(final UUID nodeId, final RecipeRef ref) {
+        edit(() -> GraphActions.replaceRecipe(graph, nodeId, ref));
+    }
+
     public void addProductDrawerFromPort(
             final UUID sourceNodeId, final int portIdx, final String key, final int x, final int y) {
         edit(() -> GraphActions.addProductDrawerFromPort(graph, sourceNodeId, portIdx, key, x, y));
@@ -423,24 +427,14 @@ public final class BoardSession {
         if (origX == newX && origY == newY) return;
         final Node n = graph.nodes.get(id);
         if (n != null) {
-            n.x = origX;
-            n.y = origY;
-            edit(() -> {
-                n.x = newX;
-                n.y = newY;
-                graph.touchLayout();
-            });
+            n.x = origX; n.y = origY;
+            edit(() -> { n.x = newX; n.y = newY; graph.touchLayout(); });
             return;
         }
         final Drawer d = graph.drawers.get(id);
         if (d != null) {
-            d.setX(origX);
-            d.setY(origY);
-            edit(() -> {
-                d.setX(newX);
-                d.setY(newY);
-                graph.touchLayout();
-            });
+            d.setX(origX); d.setY(origY);
+            edit(() -> { d.setX(newX); d.setY(newY); graph.touchLayout(); });
         }
     }
 

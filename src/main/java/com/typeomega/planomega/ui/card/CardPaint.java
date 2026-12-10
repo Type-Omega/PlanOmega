@@ -305,7 +305,29 @@ public final class CardPaint {
         Hyb.dropShadow(px, py, boxW, boxH);
         Hyb.bevel(px, py, boxW, boxH, Hyb.MENU, Hyb.HIGHLIGHT, Hyb.SHADOW, Hyb.KEY_EDGE, 1);
         for (int i = 0; i < lines.size(); i++) {
-            Hyb.text(lines.get(i), px + 6, py + 5 + i * 11, i == 0 ? Hyb.GOLD : Hyb.INK);
+            Hyb.text(lines.get(i), px + 6, py + 4 + i * 11, i == 0 ? Hyb.GOLD : Hyb.INK);
         }
+    }
+
+    public static void drawLod(
+            final CardModel m,
+            final CardLayout l,
+            final boolean selected,
+            final boolean hovered,
+            final int x,
+            final int y) {
+        Hyb.dropShadow(x, y, CardLayout.W, l.height);
+        Hyb.cardFrame(x, y, CardLayout.W, l.height);
+        if (selected) Hyb.ring(x, y, CardLayout.W, l.height, 2, Hyb.SELECTION);
+        else if (m.hasStall()) Hyb.ring(x, y, CardLayout.W, l.height, 2, Hyb.RED_INK);
+        else if (hovered) Hyb.ring(x, y, CardLayout.W, l.height, 1, Hyb.LIT);
+
+        final int iconSize = 48;
+        final int ix = x + (CardLayout.W - iconSize) / 2;
+        final int iy = y + Math.max(10, (l.height - iconSize) / 2 - 12);
+        if (!m.machineStack.isEmpty()) Hyb.item(m.machineStack, ix, iy, iconSize, 0);
+        final String countStr = "\u00D7" + Fmt.machines(m.machines);
+        Hyb.textCentered(countStr, x + CardLayout.W / 2f, iy + iconSize + 6, m.pinned ? Hyb.GOLD : Hyb.INK);
+        CardFootPaint.drawFoot(m, l, x, y);
     }
 }
