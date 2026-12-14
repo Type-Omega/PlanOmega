@@ -3,6 +3,8 @@
 
   # Plan Omega
 
+  **English** · [Português](README.pt-BR.md) · [中文](README.zh-CN.md)
+
   **Client-side visual production planner, LP production balancer, and power calculator for Minecraft 1.20.1 (Forge) & GTCEu Modern.**
 
   [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A?style=flat-square)](https://www.minecraft.net/)
