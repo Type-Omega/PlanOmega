@@ -3,8 +3,8 @@ package com.typeomega.planomega.recipe;
 import com.typeomega.planomega.data.RecipeRef;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,6 +40,10 @@ public final class RecipeIndex {
     private final List<ResourceEntry> resources;
     private final Map<String, ResourceEntry> resourceByKey;
     private final Map<String, Set<String>> equivalentKeys;
+    private final ResourcePostingIndex postingIndex;
+    private final String[] resLowerNames;
+    private final String[] resLowerKeys;
+    private final String[] resLowerMods;
 
     public RecipeIndex(final List<RecipeRef> refs) {
         this(refs, buildDefaultMetas(refs), List.of(), Map.of());
@@ -67,6 +71,16 @@ public final class RecipeIndex {
         }
         this.resourceByKey = Collections.unmodifiableMap(rMap);
         this.equivalentKeys = equivalentKeys == null ? Map.of() : Collections.unmodifiableMap(equivalentKeys);
+        this.postingIndex = ResourcePostingIndex.build(this.metas);
+        this.resLowerNames = new String[this.resources.size()];
+        this.resLowerKeys = new String[this.resources.size()];
+        this.resLowerMods = new String[this.resources.size()];
+        for (int i = 0; i < this.resources.size(); i++) {
+            final ResourceEntry re = this.resources.get(i);
+            this.resLowerNames[i] = re.displayName().toLowerCase(Locale.ROOT);
+            this.resLowerKeys[i] = re.key().toLowerCase(Locale.ROOT);
+            this.resLowerMods[i] = re.modId().toLowerCase(Locale.ROOT);
+        }
     }
 
     public static RecipeIndex withMeta(final List<RecipeMeta> metas, final List<ResourceEntry> resources) {
@@ -149,10 +163,10 @@ public final class RecipeIndex {
         if (query == null || query.isBlank()) return resources;
         final String[] tokens = query.trim().toLowerCase(Locale.ROOT).split("\\s+");
         final List<ResourceEntry> out = new ArrayList<>();
-        for (final ResourceEntry re : resources) {
-            final String name = re.displayName().toLowerCase(Locale.ROOT);
-            final String key = re.key().toLowerCase(Locale.ROOT);
-            final String mod = re.modId().toLowerCase(Locale.ROOT);
+        for (int i = 0; i < resources.size(); i++) {
+            final String name = resLowerNames[i];
+            final String key = resLowerKeys[i];
+            final String mod = resLowerMods[i];
             boolean ok = true;
             for (final String tok : tokens) {
                 if (tok.isEmpty()) continue;
@@ -167,7 +181,7 @@ public final class RecipeIndex {
                     break;
                 }
             }
-            if (ok) out.add(re);
+            if (ok) out.add(resources.get(i));
         }
         return out;
     }
@@ -187,19 +201,78 @@ public final class RecipeIndex {
             final MatchMode makesMode,
             @Nullable final String tierFilter,
             @Nullable final String query) {
+        final int[] takesCand = postingIndex.candidates(false, takesKeys, takesMode, equivalentKeys);
+        if (takesCand != null && takesCand.length == 0) return List.of();
+        final int[] makesCand = postingIndex.candidates(true, makesKeys, makesMode, equivalentKeys);
+        if (makesCand != null && makesCand.length == 0) return List.of();
+
+        final int[] candidates;
+        if (takesCand != null && makesCand != null) {
+            candidates = ResourcePostingIndex.intersectSorted(takesCand, makesCand);
+            if (candidates.length == 0) return List.of();
+        } else {
+            candidates = takesCand != null ? takesCand : makesCand;
+        }
+
+        // EN: Build ONLY check sets once outside the candidate loop instead of allocating per recipe.
+        // PT: Monta os conjuntos do modo ONLY uma única vez fora do loop em vez de alocar por receita.
+        // ZH: 在候选循环外仅构建一次 ONLY 校验集合，避免按配方重复分配。
+        final Set<String> takesReqSet =
+                (takesMode == MatchMode.ONLY && takesKeys != null && !takesKeys.isEmpty())
+                        ? new HashSet<>(takesKeys)
+                        : null;
+        final Set<String> makesReqSet =
+                (makesMode == MatchMode.ONLY && makesKeys != null && !makesKeys.isEmpty())
+                        ? new HashSet<>(makesKeys)
+                        : null;
+
         final String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         final String[] tokens = q.isEmpty() ? new String[0] : q.split("\\s+");
+        final boolean hasTier = tierFilter != null && !tierFilter.isEmpty();
+
         final List<RecipeMeta> out = new ArrayList<>();
-        for (final RecipeMeta meta : metas) {
-            if (tierFilter != null && !tierFilter.isEmpty() && !tierFilter.equalsIgnoreCase(meta.tier())) {
-                continue;
+        if (candidates == null) {
+            for (final RecipeMeta meta : metas) {
+                if (matchesPostCandidate(meta, hasTier, tierFilter, takesReqSet, makesReqSet, tokens)) {
+                    out.add(meta);
+                }
             }
-            if (!matchesKeySet(meta.inputKeys(), takesKeys, takesMode)) continue;
-            if (!matchesKeySet(meta.outputKeys(), makesKeys, makesMode)) continue;
-            if (tokens.length > 0 && !matchesTokens(meta.ref(), tokens, r -> ioDisplayText(meta))) continue;
-            out.add(meta);
+        } else {
+            for (final int ordinal : candidates) {
+                final RecipeMeta meta = metas.get(ordinal);
+                if (matchesPostCandidate(meta, hasTier, tierFilter, takesReqSet, makesReqSet, tokens)) {
+                    out.add(meta);
+                }
+            }
         }
         return out;
+    }
+
+    private boolean matchesPostCandidate(
+            final RecipeMeta meta,
+            final boolean hasTier,
+            @Nullable final String tierFilter,
+            @Nullable final Set<String> takesReqSet,
+            @Nullable final Set<String> makesReqSet,
+            final String[] tokens) {
+        if (hasTier && !tierFilter.equalsIgnoreCase(meta.tier())) {
+            return false;
+        }
+        if (takesReqSet != null && !allActualInRequired(meta.inputKeys(), takesReqSet)) {
+            return false;
+        }
+        if (makesReqSet != null && !allActualInRequired(meta.outputKeys(), makesReqSet)) {
+            return false;
+        }
+        return tokens.length == 0 || matchesTokens(meta.ref(), tokens, r -> ioDisplayText(meta));
+    }
+
+    private boolean allActualInRequired(final List<String> actual, final Set<String> reqSet) {
+        if (actual.isEmpty()) return false;
+        for (final String a : actual) {
+            if (!containsOrEquivalent(reqSet, a)) return false;
+        }
+        return true;
     }
 
     private String ioDisplayText(final RecipeMeta meta) {
@@ -211,37 +284,6 @@ public final class RecipeIndex {
             sb.append(resourceName(k)).append(' ').append(k).append(' ');
         }
         return sb.toString();
-    }
-
-    private boolean matchesKeySet(
-            final List<String> actual, final List<String> required, final MatchMode mode) {
-        if (required == null || required.isEmpty()) return true;
-        if (actual.isEmpty()) return false;
-        final Set<String> actualSet = new LinkedHashSet<>(actual);
-        return switch (mode) {
-            case ANY -> {
-                for (final String k : required) {
-                    if (containsOrEquivalent(actualSet, k)) yield true;
-                }
-                yield false;
-            }
-            case ALL -> {
-                for (final String k : required) {
-                    if (!containsOrEquivalent(actualSet, k)) yield false;
-                }
-                yield true;
-            }
-            case ONLY -> {
-                for (final String k : required) {
-                    if (!containsOrEquivalent(actualSet, k)) yield false;
-                }
-                final Set<String> reqSet = new LinkedHashSet<>(required);
-                for (final String a : actualSet) {
-                    if (!containsOrEquivalent(reqSet, a)) yield false;
-                }
-                yield true;
-            }
-        };
     }
 
     private boolean containsOrEquivalent(final Set<String> set, final String key) {
