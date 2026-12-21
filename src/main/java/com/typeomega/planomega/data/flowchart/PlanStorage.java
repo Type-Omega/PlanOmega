@@ -4,10 +4,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -23,6 +25,7 @@ public final class PlanStorage {
     private PlanStorage() {}
 
     public static void saveTo(final Plan plan, final Path target) throws IOException {
+        if (plan.isRecoveryView()) throw new IOException("Recovery view cannot replace the original plan");
         final Path parent = target.getParent();
         if (parent != null) Files.createDirectories(parent);
         final String encoded = Serializer.encodePlan(plan);
@@ -40,11 +43,19 @@ public final class PlanStorage {
         if (Files.isRegularFile(saveFile)) {
             try {
                 final String data = Files.readString(saveFile, StandardCharsets.UTF_8);
-                return Serializer.decodePlan(data);
+                final Plan decoded = Serializer.decodePlan(data);
+                if (decoded.getGraphs().stream().anyMatch(slot -> slot.getUnreadable() != null)
+                        && !backupCorrupt(saveFile, new IOException("Unreadable slot in otherwise recognizable plan"))) {
+                    decoded.protectOriginal();
+                }
+                return decoded;
             } catch (final Exception e) {
                 backupCorrupt(saveFile, e);
-                return null;
+                return Plan.recoveryView();
             }
+        }
+        if (!Files.notExists(saveFile, LinkOption.NOFOLLOW_LINKS)) {
+            return Plan.recoveryView();
         }
         if (legacyPlansDir != null && Files.isDirectory(legacyPlansDir)) {
             return migrateLegacyDir(legacyPlansDir);
@@ -52,17 +63,23 @@ public final class PlanStorage {
         return null;
     }
 
-    private static void backupCorrupt(final Path saveFile, final Exception cause) {
-        // EN: Preserve unreadable saves in a timestamped .bak before returning null so data is never lost.
-        // PT: Preserva saves ilegíveis em um .bak com timestamp antes de retornar null para nunca perder dados.
-        // ZH: 返回 null 前将无法读取的存档备份为带时间戳的 .bak 文件，避免玩家数据丢失。
+    private static boolean backupCorrupt(final Path saveFile, final Exception cause) {
+        // EN: The original stays protected even if the independent recovery copy fails.
+        // PT: O original continua protegido mesmo quando a cópia de recuperação falha.
+        // ZH: 即使无法创建恢复副本，原文件也不会被覆盖。
         final Path backup = saveFile.resolveSibling(
-                saveFile.getFileName() + ".corrupt." + System.currentTimeMillis() + ".bak");
+                saveFile.getFileName() + ".corrupt." + UUID.randomUUID() + ".bak");
         try {
-            Files.copy(saveFile, backup, StandardCopyOption.REPLACE_EXISTING);
-            LOG.log(Level.WARNING, "Failed to load '" + saveFile + "'; backed up to '" + backup + "'", cause);
+            final Path first = saveFile.resolveSibling(saveFile.getFileName() + ".corrupt.bak");
+            if (Files.isRegularFile(first, LinkOption.NOFOLLOW_LINKS) && Files.mismatch(saveFile, first) == -1) return true;
+            final Path copy = Files.notExists(first) ? first : backup;
+            Files.copy(saveFile, copy);
+            LOG.log(Level.WARNING, "Failed to load '" + saveFile + "'; backed up to '" + copy + "'", cause);
+            return true;
         } catch (final IOException ioEx) {
-            LOG.log(Level.WARNING, "Failed to load '" + saveFile + "' and could not write backup", cause);
+            ioEx.addSuppressed(cause);
+            LOG.log(Level.WARNING, "Original left in place; could not back up '" + saveFile + "'", ioEx);
+            return false;
         }
     }
 

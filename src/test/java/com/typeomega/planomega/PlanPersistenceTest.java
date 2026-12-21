@@ -200,7 +200,8 @@ class PlanPersistenceTest {
         Files.writeString(saveFile, "{ not valid json", StandardCharsets.UTF_8);
 
         final Plan loaded = PlanStorage.loadFrom(saveFile, null);
-        assertNull(loaded);
+        assertNotNull(loaded);
+        assertTrue(loaded.isRecoveryView());
 
         try (final Stream<Path> files = Files.list(dir)) {
             final long backups = files

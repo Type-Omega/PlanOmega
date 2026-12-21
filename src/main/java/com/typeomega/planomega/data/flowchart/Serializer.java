@@ -122,12 +122,18 @@ public final class Serializer {
         }
         final Plan plan = newPlan();
         if (root.has("formatVersion")) {
-            final int ver = root.get("formatVersion").getAsInt();
+            final int ver = root.get("formatVersion").getAsBigDecimal().intValueExact();
             if (ver < 1 || ver > FORMAT_VERSION) {
                 throw new IllegalArgumentException("Unsupported PlanOmega save formatVersion: " + ver);
             }
             decodeGraphsArray(root, plan);
         } else if (root.has("schemaVersion") || root.has("nodes")) {
+            if (root.has("schemaVersion") && root.get("schemaVersion").getAsBigDecimal().intValueExact() != 1) {
+                throw new IllegalArgumentException("Unsupported legacy schemaVersion");
+            }
+            if (!root.has("nodes") || !root.get("nodes").isJsonArray()) {
+                throw new IllegalArgumentException("Legacy save requires a nodes array");
+            }
             plan.getGraphs().add(LegacyPlanMigration.migrateSchemaV1(root));
         } else if (root.has("graphs")) {
             decodeGraphsArray(root, plan);
@@ -146,11 +152,17 @@ public final class Serializer {
     }
 
     private static void decodeGraphsArray(final JsonObject root, final Plan plan) {
-        if (!root.has("graphs") || !root.get("graphs").isJsonArray()) return;
+        if (!root.has("graphs") || !root.get("graphs").isJsonArray()) {
+            throw new IllegalArgumentException("Plan save requires a graphs array");
+        }
         for (final JsonElement el : root.getAsJsonArray("graphs")) {
             final JsonObject slot = el.getAsJsonObject();
             final String name = slot.has("name") ? slot.get("name").getAsString() : "Plan";
-            final String data = slot.has("data") ? slot.get("data").getAsString() : "";
+            final JsonElement payload = slot.get("data");
+            if (payload == null || !payload.isJsonPrimitive() || !payload.getAsJsonPrimitive().isString()) {
+                throw new IllegalArgumentException("Plan slot requires a string payload");
+            }
+            final String data = payload.getAsString();
             Graph g;
             try {
                 g = decode(data);

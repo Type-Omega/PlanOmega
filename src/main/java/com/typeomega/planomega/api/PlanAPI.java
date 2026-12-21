@@ -66,7 +66,7 @@ public final class PlanAPI {
     public static void save() {
         if (Plan.sandboxed()) return;
         final Plan plan = Plan.loaded();
-        if (plan == null) return;
+        if (plan == null || plan.isRecoveryView()) return;
         try {
             PlanStorage.saveTo(plan, getSaveFile().toPath());
         } catch (final Exception e) {

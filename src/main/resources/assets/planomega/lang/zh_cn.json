@@ -1,4 +1,5 @@
 {
+  "planomega.recovery.read_only": "无法读取 plans.json，已停止自动保存。请先恢复有效副本，再继续编辑。",
   "planomega.title": "Plan Omega",
   "key.categories.planomega": "Plan Omega",
   "key.planomega.open_planner": "打开生产规划器",

@@ -19,6 +19,7 @@ public class Plan {
     private static Plan INSTANCE;
 
     private final transient List<Graph> graphs = new ArrayList<>();
+    private boolean recoveryView;
     private int activeIndex = 0;
     private boolean snapToGrid;
     private Summary summary = new Summary();
@@ -33,6 +34,21 @@ public class Plan {
         final Plan p = new Plan();
         p.graphs.add(new Graph("Plan 1"));
         return p;
+    }
+
+    static Plan recoveryView() {
+        final Plan p = new Plan();
+        p.graphs.add(new Graph("Plan 1"));
+        p.recoveryView = true;
+        return p;
+    }
+
+    void protectOriginal() {
+        recoveryView = true;
+    }
+
+    public boolean isRecoveryView() {
+        return recoveryView;
     }
 
     public List<Graph> getGraphs() {
@@ -252,8 +268,8 @@ public class Plan {
             final Path savePath = PlanAPI.getSaveFile().toPath();
             final Path legacyDir = savePath.getParent() != null ? savePath.getParent().resolve("plans") : null;
             return PlanStorage.loadFrom(savePath, legacyDir);
-        } catch (final Exception | Error ignored) {
-            return null;
+        } catch (final Exception | LinkageError unavailable) {
+            return recoveryView();
         }
     }
 

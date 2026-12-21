@@ -1,4 +1,5 @@
 {
+  "planomega.recovery.read_only": "Salvamento desativado: falha ao ler plans.json. Restaure uma cópia válida antes de editar.",
   "planomega.title": "Plan Omega",
   "key.categories.planomega": "Plan Omega",
   "key.planomega.open_planner": "Abrir Planejador de Produção",

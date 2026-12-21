@@ -1,4 +1,5 @@
 {
+  "planomega.recovery.read_only": "Autosave off: plans.json could not be read. Restore a working copy before editing.",
   "planomega.title": "Plan Omega",
   "key.categories.planomega": "Plan Omega",
   "key.planomega.open_planner": "Open Production Planner",

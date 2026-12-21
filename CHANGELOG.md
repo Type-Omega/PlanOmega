@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When the planner cannot read the local save, autosave stays off and the original is preserved, even if the recovery backup fails. Close the client, keep a copy of the original file, then restore a known-good `planomega/plans.json` before editing again. If only one slot is unreadable, the healthy slots remain usable; the original is backed up before replacement is allowed. An explicitly empty list of plans is still valid.
+
 ## 0.1.4 - 2026-12-09
 
 ### Changed
