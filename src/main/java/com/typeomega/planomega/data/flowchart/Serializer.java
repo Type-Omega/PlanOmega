@@ -300,6 +300,20 @@ public final class Serializer {
     }
 
     public static Graph jsonToGraph(final JsonObject root) {
+        if (root.has("formatVersion")) {
+            final int version = root.get("formatVersion").getAsBigDecimal().intValueExact();
+            if (version < 1 || version > FORMAT_VERSION) {
+                throw new IllegalArgumentException("Unsupported graph formatVersion: " + version);
+            }
+        }
+        if (!root.has("nodes") || !root.get("nodes").isJsonArray()) {
+            throw new IllegalArgumentException("Graph requires a nodes array");
+        }
+        for (final String field : List.of("edges", "drawers", "notes", "boardGroups")) {
+            if (root.has(field) && !root.get(field).isJsonArray()) {
+                throw new IllegalArgumentException("Graph requires an array for " + field);
+            }
+        }
         final Graph g = new Graph(root.has("name") ? root.get("name").getAsString() : "");
         if (root.has("slot")) {
             try {

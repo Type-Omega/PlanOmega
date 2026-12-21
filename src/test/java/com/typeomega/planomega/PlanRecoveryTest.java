@@ -62,19 +62,29 @@ class PlanRecoveryTest {
         }
     }
 
-    @Test
-    void survivingSlotsStayWritableOnlyWithBackupOfUnreadableSibling(@TempDir Path dir) throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"not a graph", "{\"formatVersion\":2,\"nodes\":{}}",
+            "{\"formatVersion\":99,\"nodes\":[]}", "{\"formatVersion\":2,\"nodes\":[],\"edges\":{}}"})
+    void survivingSlotsStayWritableOnlyWithBackupOfUnreadableSibling(String rawGraph, @TempDir Path dir) throws IOException {
+        String payload = rawGraph;
+        if (rawGraph.startsWith("{")) {
+            final var bytes = new java.io.ByteArrayOutputStream();
+            try (var gzip = new java.util.zip.GZIPOutputStream(bytes)) {
+                gzip.write(rawGraph.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            payload = java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        }
         final var json = Serializer.GSON.fromJson(
                 Serializer.encodePlan(Plan.createForTest()), com.google.gson.JsonObject.class);
         final var slot = new com.google.gson.JsonObject();
         slot.addProperty("name", "Damaged");
-        slot.addProperty("data", "not a graph");
+        slot.addProperty("data", payload);
         json.getAsJsonArray("graphs").add(slot);
         final String original = json.toString();
         final Path file = Files.writeString(dir.resolve("plans.json"), original);
         final Plan plan = PlanStorage.loadFrom(file, null);
         assertNotNull(plan);
-        assertEquals("not a graph", plan.getGraphs().get(1).getUnreadable());
+        assertEquals(payload, plan.getGraphs().get(1).getUnreadable());
         plan.renameSlot(0, "Survivor");
         plan.deleteSlot(1);
         PlanStorage.saveTo(plan, file);
