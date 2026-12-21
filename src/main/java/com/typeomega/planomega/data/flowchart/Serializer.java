@@ -9,7 +9,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.typeomega.planomega.PlanOmega;
 import com.typeomega.planomega.data.MachineConfig;
 import com.typeomega.planomega.data.MachineProfile;
 import com.typeomega.planomega.data.MachineProfileRegistry;
@@ -26,6 +25,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import org.jetbrains.annotations.NotNull;
@@ -34,6 +35,8 @@ import org.jetbrains.annotations.NotNull;
  * Versioned JSON + GZIP/Base64 serializer for {@link Plan} and {@link Graph}.
  */
 public final class Serializer {
+
+    private static final Logger LOG = Logger.getLogger(Serializer.class.getName());
 
     public static final int FORMAT_VERSION = 2;
 
@@ -167,7 +170,7 @@ public final class Serializer {
             try {
                 g = decode(data);
             } catch (final RuntimeException e) {
-                PlanOmega.LOGGER.warn("Could not decode slot '{}'; keeping raw data", name, e);
+                LOG.log(Level.WARNING, "Could not decode slot '" + name + "'; keeping raw data", e);
                 g = new Graph(name);
                 g.setUnreadable(data);
             }
