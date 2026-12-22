@@ -24,7 +24,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * EMI entrypoint adding the {@code +} button on EMI recipe pages to send recipes to PlanOmega.
+ * EMI entrypoint adding the {@code P} button on EMI recipe pages to send recipes to PlanOmega.
  */
 @EmiEntrypoint
 public final class EmiPlanOmegaPlugin implements EmiPlugin {
@@ -34,9 +34,13 @@ public final class EmiPlanOmegaPlugin implements EmiPlugin {
         registry.addRecipeDecorator((recipe, widgets) -> {
             if (recipe == null) return;
             if (recipe.getId() == null && recipe.getBackingRecipe() == null && recipe.getOutputs().isEmpty()) return;
+            // EN: Align with EMI's right button column (width + 5) directly below the '+' Fill button (height + 2).
+            // PT: Alinha com a coluna direita de botões do EMI (width + 5) logo abaixo do botão '+' (height + 2).
+            // ZH: 与 EMI 右侧按钮列（width + 5）对齐，位于 '+' 填充按钮正下方（height + 2）。
             final int btnSize = 12;
-            final int bx = Math.max(0, widgets.getWidth() - btnSize - 2);
-            widgets.add(new SendToPlannerWidget(recipe, new Bounds(bx, 2, btnSize, btnSize)));
+            final int bx = widgets.getWidth() + 5;
+            final int by = widgets.getHeight() + 2;
+            widgets.add(new SendToPlannerWidget(recipe, new Bounds(bx, by, btnSize, btnSize)));
         });
     }
 
@@ -57,10 +61,19 @@ public final class EmiPlanOmegaPlugin implements EmiPlugin {
         @Override
         public void render(final GuiGraphics gfx, final int mouseX, final int mouseY, final float delta) {
             final boolean hov = bounds.contains(mouseX, mouseY);
-            gfx.fill(bounds.x(), bounds.y(), bounds.right(), bounds.bottom(), hov ? 0xE03C3E45 : 0xC026282D);
-            gfx.renderOutline(bounds.x(), bounds.y(), bounds.width(), bounds.height(), hov ? 0xFFFFD257 : 0xFF52545C);
+            final int x0 = bounds.x();
+            final int y0 = bounds.y();
+            final int x1 = bounds.right();
+            final int y1 = bounds.bottom();
+            // Native Minecraft/EMI beveled button matching Fill Recipe
+            gfx.fill(x0, y0, x1, y1, hov ? 0xFFFFFFFF : 0xFF000000);
+            gfx.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, hov ? 0xFF9E9E9E : 0xFF8B8B8B);
+            gfx.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 2, hov ? 0xFFFFFFFF : 0xFFC6C6C6);
+            gfx.fill(x0 + 1, y0 + 1, x0 + 2, y1 - 1, hov ? 0xFFFFFFFF : 0xFFC6C6C6);
+            gfx.fill(x0 + 1, y1 - 2, x1 - 1, y1 - 1, 0xFF555555);
+            gfx.fill(x1 - 2, y0 + 1, x1 - 1, y1 - 1, 0xFF555555);
             final Font font = Minecraft.getInstance().font;
-            gfx.drawString(font, "+", bounds.x() + 3, bounds.y() + 2, hov ? 0xFFFFD257 : 0xFFE8E9EE, false);
+            gfx.drawString(font, "P", x0 + 3, y0 + 2, 0xFFFFFFFF, true);
         }
 
         @Override
