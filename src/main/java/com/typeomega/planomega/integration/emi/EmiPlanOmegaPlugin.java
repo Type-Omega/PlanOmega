@@ -34,12 +34,19 @@ public final class EmiPlanOmegaPlugin implements EmiPlugin {
         registry.addRecipeDecorator((recipe, widgets) -> {
             if (recipe == null) return;
             if (recipe.getId() == null && recipe.getBackingRecipe() == null && recipe.getOutputs().isEmpty()) return;
-            // EN: Align with EMI's right button column (width + 5) directly below the '+' Fill button (height + 2).
-            // PT: Alinha com a coluna direita de botões do EMI (width + 5) logo abaixo do botão '+' (height + 2).
-            // ZH: 与 EMI 右侧按钮列（width + 5）对齐，位于 '+' 填充按钮正下方（height + 2）。
+            // EN: Stay strictly inside [0, widgets.getHeight()] so the button never overlaps the next recipe.
+            // PT: Mantém estritamente dentro de [0, widgets.getHeight()] para nunca sobrepor a próxima receita.
+            // ZH: 严格保持在 [0, widgets.getHeight()] 内，避免遮挡下一条配方。
             final int btnSize = 12;
-            final int bx = widgets.getWidth() + 5;
-            final int by = widgets.getHeight() + 2;
+            final int bx;
+            final int by;
+            if (widgets.getHeight() >= 42) {
+                bx = widgets.getWidth() + 5;
+                by = widgets.getHeight() - 26;
+            } else {
+                bx = widgets.getWidth() + 19;
+                by = Math.max(0, widgets.getHeight() - btnSize);
+            }
             widgets.add(new SendToPlannerWidget(recipe, new Bounds(bx, by, btnSize, btnSize)));
         });
     }
